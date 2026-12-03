@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12251f">
+  <title>DriveEasy — Car rental, made easy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/documents.css">
+</head>
+<body>
+  <div id="toast" class="toast" role="status"></div>
+  <main id="auth" class="auth-shell">
+    <section class="auth-story">
+      <a class="brand brand-light" href="#"><span class="brand-icon">D</span> driveeasy</a>
+      <div class="story-copy">
+        <p class="eyebrow">YOUR JOURNEY, YOUR WAY</p>
+        <h1>Good trips start with a great ride.</h1>
+        <p>Find the right car, at the right branch, and get on your way. Built for the roads ahead.</p>
+      </div>
+      <div class="story-foot"><span>DRIVEEASY RENTALS</span><span>LAHORE · ISLAMABAD · KARACHI</span></div>
+    </section>
+    <section class="auth-card-wrap">
+      <div class="auth-card">
+        <a class="brand brand-dark" href="#"><span class="brand-icon">D</span> driveeasy</a>
+        <div id="loginPanel">
+          <p class="eyebrow">WELCOME BACK</p>
+          <h2>Sign in to DriveEasy</h2>
+          <p class="muted">Pick up where your next journey begins.</p>
+          <form id="loginForm" class="stack-form">
+            <label>Email address<input name="email" type="email" placeholder="you@example.com" required autocomplete="username"></label>
+            <label>Password<input name="password" type="password" placeholder="Enter your password" required autocomplete="current-password"></label>
+            <button class="button button-dark full" type="submit">Sign in <span>→</span></button>
+          </form>
+          <div class="auth-divider"><span>NEW TO DRIVEEASY?</span></div>
+          <button id="showRegister" class="button button-outline full" type="button">Create a customer account</button>
+          <details class="demo-access">
+            <summary>Open demo accounts</summary>
+            <div class="demo-grid">
+              <button data-demo="customer@driveeasy.pk">Customer</button>
+              <button data-demo="staff@driveeasy.pk">Branch staff</button>
+              <button data-demo="driver@driveeasy.pk">Driver</button>
+              <button data-demo="fleet@driveeasy.pk">Fleet manager</button>
+              <button data-demo="admin@driveeasy.pk">Administrator</button>
+            </div>
+            <small>Demo password: <code>DriveEasy123!</code></small>
+          </details>
+        </div>
+        <div id="registerPanel" hidden>
+          <p class="eyebrow">JOIN DRIVEEASY</p>
+          <h2>Create your account</h2>
+          <p class="muted">Customer accounts are ready to use after registration.</p>
+          <form id="registerForm" class="stack-form">
+            <label>Full name<input name="name" required></label>
+            <label>Email address<input name="email" type="email" required></label>
+            <label>Mobile number<input name="mobile" required></label>
+            <label>Password<input name="password" type="password" minlength="8" required></label>
+            <label>Date of birth<input name="birthDate" type="date"></label>
+            <label>CNIC number<input name="cnic" placeholder="35202-1234567-8"></label>
+            <label>Driving license expiry<input name="licenseExpiry" type="date"></label>
+            <button class="button button-dark full" type="submit">Create account <span>→</span></button>
+          </form>
+          <button id="backToLogin" class="text-button" type="button">← Back to sign in</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="app" class="app-shell" hidden>
+    <aside class="sidebar">
+      <a class="brand brand-dark" href="#"><span class="brand-icon">D</span> driveeasy</a>
+      <div class="nav-caption">WORKSPACE</div>
+      <nav id="navigation"></nav>
+      <div class="sidebar-bottom">
+        <div class="support-card"><span class="support-icon">✳</span><strong>Need a hand?</strong><small>Our branch team is here to help.</small></div>
+        <button id="logout" class="logout-button"><span class="avatar" id="avatar"></span><span class="logout-user"><strong id="userName"></strong><small id="userRole"></small></span><span class="logout-arrow">↗</span></button>
+      </div>
+    </aside>
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-icon">D</span> driveeasy</div>
+        <p id="breadcrumb" class="muted">Workspace</p>
+        <button id="notificationButton" class="icon-button" aria-label="Notifications">♧<span id="notificationDot" class="notification-dot"></span></button>
+      </header>
+      <section id="page" class="page-content"></section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
