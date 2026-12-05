@@ -1,6 +1,7 @@
 package edu.fast.crfms.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.crypto.Cipher;
@@ -18,14 +19,15 @@ import java.util.UUID;
 public class DocumentStorageService {
     private static final int NONCE_LENGTH = 12;
     private final SecretKeySpec key;
-    private final Path directory = Path.of(System.getenv().getOrDefault(
-            "DOCUMENT_STORAGE_DIR", "data/private-documents"));
+    private final Path directory;
 
-    public DocumentStorageService() throws Exception {
+    public DocumentStorageService(
+            @Value("${driveeasy.document-directory:data/private-documents}") String directory) throws Exception {
         String secret = System.getenv().getOrDefault("DOCUMENT_ENCRYPTION_KEY",
                 "local-demo-key-change-before-deployment");
         byte[] keyBytes = MessageDigest.getInstance("SHA-256").digest(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         this.key = new SecretKeySpec(keyBytes, "AES");
+        this.directory = Path.of(directory);
     }
 
     public String store(MultipartFile upload) {

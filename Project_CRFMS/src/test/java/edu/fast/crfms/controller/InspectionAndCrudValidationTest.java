@@ -50,7 +50,12 @@ class InspectionAndCrudValidationTest {
 
     @AfterEach
     void removeBooking() {
+        jdbc.update("DELETE FROM vehicle_location WHERE booking_id=?", bookingId);
         jdbc.update("DELETE FROM booking WHERE id=?", bookingId);
+        jdbc.update("""
+                UPDATE app_user SET failed_login_attempts=0,locked_until=NULL
+                WHERE email='customer@driveeasy.pk'
+                """);
     }
 
     @Test
@@ -102,5 +107,74 @@ class InspectionAndCrudValidationTest {
                         String.class, Long.MAX_VALUE);
 
         assertThat(response.getStatusCode().value()).isEqualTo(404);
+    }
+
+    @Test
+    void fleetManagerDashboardLoadsAllOverviewMetrics() {
+        var response = rest.withBasicAuth("fleet@driveeasy.pk", "DriveEasy123!")
+                .getForEntity("/api/dashboard", Map.class);
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(response.getBody())
+                .containsKeys("role", "revenue", "activeRentals", "lateRentals", "vehicles",
+                        "pendingMaintenance", "revenueByBranch", "popularVehicles");
+        assertThat(response.getBody().get("role")).isEqualTo("FLEET_MANAGER");
+    }
+
+    @Test
+    void carIllustrationsAreServedWithoutAuthentication() {
+        var response = rest.getForEntity("/images/cars/suv.svg", String.class);
+
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(response.getBody()).contains("<svg");
+    }
+
+    @Test
+    void driverCanShareTripLocationAndFleetManagerCanViewIt() {
+        jdbc.update("""
+                UPDATE booking SET status='PICKED_UP',
+                    driver_id=(SELECT id FROM app_user WHERE email='driver@driveeasy.pk')
+                WHERE id=?
+                """, bookingId);
+        Map<String, Object> position = Map.of(
+                "latitude", 31.5204,
+                "longitude", 74.3587,
+                "speedKmh", 24.5);
+
+        var update = rest.withBasicAuth("driver@driveeasy.pk", "DriveEasy123!")
+                .postForEntity("/api/drivers/location", position, Map.class);
+        var locations = rest.withBasicAuth("fleet@driveeasy.pk", "DriveEasy123!")
+                .getForEntity("/api/fleet/locations", String.class);
+        var forbidden = rest.withBasicAuth("customer@driveeasy.pk", "DriveEasy123!")
+                .getForEntity("/api/fleet/locations", String.class);
+
+        assertThat(update.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT latitude FROM vehicle_location WHERE booking_id=?",
+                java.math.BigDecimal.class, bookingId)).isEqualByComparingTo("31.5204");
+        assertThat(locations.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(locations.getBody()).contains("LEA-101", "31.520400");
+        assertThat(forbidden.getStatusCode().value()).isEqualTo(403);
+    }
+
+    @Test
+    void loginLocksAccountAfterFiveIncorrectPasswords() {
+        Map<String, String> credentials = Map.of(
+                "email", "customer@driveeasy.pk",
+                "password", "incorrect-password");
+
+        for (int attempt = 0; attempt < 5; attempt++) {
+            var response = rest.postForEntity("/api/auth/login", credentials, String.class);
+            assertThat(response.getStatusCode().value()).isEqualTo(401);
+        }
+
+        var lockedResponse = rest.postForEntity("/api/auth/login", credentials, String.class);
+
+        assertThat(lockedResponse.getStatusCode().value()).isEqualTo(423);
+        assertThat(jdbc.queryForObject("""
+                SELECT failed_login_attempts FROM app_user WHERE email='customer@driveeasy.pk'
+                """, Integer.class)).isEqualTo(5);
+        assertThat(jdbc.queryForObject("""
+                SELECT locked_until IS NOT NULL FROM app_user WHERE email='customer@driveeasy.pk'
+                """, Boolean.class)).isTrue();
     }
 }

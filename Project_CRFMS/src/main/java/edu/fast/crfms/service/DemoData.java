@@ -51,27 +51,27 @@ public class DemoData implements CommandLineRunner {
         long karachiAirport = branchId("Karachi Airport");
         long karachiGulshan = branchId("Karachi Gulshan");
         addVehicle("LEA-101", "Toyota", "Corolla", "SEDAN", lahore, 9500, "AUTOMATIC", 24000,
-                "https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/sedan.svg");
         addVehicle("LEA-102", "Honda", "Civic", "SEDAN", lahore, 11000, "AUTOMATIC", 18000,
-                "https://images.unsplash.com/photo-1590362891991-f776e747a588?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/sedan.svg");
         addVehicle("ISB-201", "Kia", "Sportage", "SUV", islamabad, 14500, "AUTOMATIC", 12000,
-                "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/suv.svg");
         addVehicle("KHI-301", "Suzuki", "Cultus", "ECONOMY", karachi, 6500, "MANUAL", 32000,
-                "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/economy.svg");
         addVehicle("LEA-103", "Toyota", "Hiace", "VAN", lahore, 17000, "MANUAL", 38000,
-                "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/van.svg");
         addVehicle("ISB-202", "Mercedes", "C-Class", "LUXURY", islamabad, 26000, "AUTOMATIC", 8000,
-                "https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/luxury.svg");
         addVehicle("LHE-104", "Hyundai", "Tucson", "SUV", lahoreAirport, 15000, "AUTOMATIC", 16000,
-                "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/suv.svg");
         addVehicle("LHE-105", "Suzuki", "Alto", "ECONOMY", lahoreDha, 5500, "MANUAL", 21000,
-                "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/economy.svg");
         addVehicle("ISB-203", "Toyota", "Hiace", "VAN", islamabadF7, 18000, "MANUAL", 28000,
-                "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/van.svg");
         addVehicle("KHI-302", "Honda", "City", "SEDAN", karachiAirport, 9000, "AUTOMATIC", 17000,
-                "https://images.unsplash.com/photo-1590362891991-f776e747a588?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/sedan.svg");
         addVehicle("KHI-303", "Suzuki", "Swift", "ECONOMY", karachiGulshan, 7000, "AUTOMATIC", 19000,
-                "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1200&q=80");
+                "/images/cars/economy.svg");
         jdbc.update("""
                 INSERT INTO customer_document(customer_id,cnic_front_name,cnic_back_name,license_name,status)
                 VALUES (?,?,?,?, 'APPROVED')

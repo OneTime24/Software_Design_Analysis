@@ -20,7 +20,9 @@ public class SecurityConfig {
         return http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/styles.css", "/app.js", "/documents.css", "/api/auth/register",
+                        .requestMatchers("/", "/index.html", "/styles.css", "/cars.css", "/images/cars/**", "/app.js",
+                                "/documents.css", "/tracking.css",
+                                "/api/auth/register",
                                 "/api/auth/login", "/error").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())

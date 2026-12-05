@@ -1,10 +1,23 @@
-const state = { user: null, page: "dashboard", auth: sessionStorage.getItem("driveeasyAuth") || "" };
+const state = {
+  user: null,
+  page: "dashboard",
+  auth: sessionStorage.getItem("driveeasyAuth") || "",
+  trackingTimer: null,
+  driverGpsTimer: null
+};
 const rolePages = {
   CUSTOMER: [["dashboard","◫","Overview"],["search","⌕","Find a car"],["rentals","▤","My rentals"],["documents","▧","Documents"],["help","♡","Feedback & help"]],
   BRANCH_STAFF: [["operations","◫","Counter desk"],["verification","▧","Verification"],["maintenance","⚙","Maintenance"],["complaints","♡","Complaints"]],
   DRIVER: [["trips","↗","My trips"]],
-  FLEET_MANAGER: [["dashboard","◫","Overview"],["fleet","▤","Fleet"],["operations","◷","Bookings"],["maintenance","⚙","Maintenance"],["complaints","♡","Complaints"],["reports","▥","Reports"]],
-  ADMIN: [["dashboard","◫","Overview"],["fleet","▤","Fleet"],["operations","◷","Bookings"],["maintenance","⚙","Maintenance"],["users","♙","Accounts"],["complaints","♡","Complaints"],["reports","▥","Reports"]]
+  FLEET_MANAGER: [["dashboard","◫","Overview"],["fleet","▤","Fleet"],["operations","◷","Bookings"],["tracking","⌖","Live tracking"],["maintenance","⚙","Maintenance"],["complaints","♡","Complaints"],["reports","▥","Reports"]],
+  ADMIN: [["dashboard","◫","Overview"],["fleet","▤","Fleet"],["operations","◷","Bookings"],["tracking","⌖","Live tracking"],["maintenance","⚙","Maintenance"],["users","♙","Accounts"],["complaints","♡","Complaints"],["reports","▥","Reports"]]
+};
+const vehicleImages = {
+  ECONOMY: "/images/cars/economy.svg",
+  SEDAN: "/images/cars/sedan.svg",
+  SUV: "/images/cars/suv.svg",
+  VAN: "/images/cars/van.svg",
+  LUXURY: "/images/cars/luxury.svg"
 };
 const $ = (selector, root=document) => root.querySelector(selector);
 const $$ = (selector, root=document) => [...root.querySelectorAll(selector)];
@@ -27,6 +40,72 @@ async function request(path, options={}) {
   if (response.status === 204) return null;
   const type = response.headers.get("content-type") || "";
   return type.includes("application/json") ? response.json() : response.text();
+}
+function openInspectionDatabase() {
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("driveeasy-offline-inspections",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("queue",{keyPath:"key"});
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error("Offline storage is unavailable."));
+  });
+}
+async function queuedInspections() {
+  const db=await openInspectionDatabase();
+  return new Promise((resolve,reject)=>{
+    const request=db.transaction("queue","readonly").objectStore("queue").getAll();
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error("Could not read offline inspections."));
+  });
+}
+async function storeOfflineInspection(bookingId,isReturn,form) {
+  const formData=new FormData(form);
+  const fields={};
+  for(const [key,value] of formData.entries())if(key!=="photos")fields[key]=value;
+  const photos=Array.from(form.elements.photos.files).map(file=>({name:file.name,type:file.type,blob:file}));
+  const record={key:`${bookingId}-${isReturn?"return":"pickup"}`,bookingId,type:isReturn?"return":"pickup",fields,photos};
+  const db=await openInspectionDatabase();
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction("queue","readwrite");
+    transaction.objectStore("queue").put(record);
+    transaction.oncomplete=()=>resolve();
+    transaction.onerror=()=>reject(transaction.error||new Error("Could not save this inspection offline."));
+  });
+}
+async function deleteQueuedInspection(key) {
+  const db=await openInspectionDatabase();
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction("queue","readwrite");
+    transaction.objectStore("queue").delete(key);
+    transaction.oncomplete=()=>resolve();
+    transaction.onerror=()=>reject(transaction.error||new Error("Could not remove the synced inspection."));
+  });
+}
+async function syncOfflineInspections() {
+  if(!navigator.onLine||!state.auth||!state.user||!["BRANCH_STAFF","ADMIN"].includes(state.user.role))return;
+  let synced=0;
+  try {
+    for(const item of await queuedInspections()) {
+      const active=await request("/api/bookings/active");
+      const booking=active.find(row=>String(row.id)===String(item.bookingId));
+      if(!booking||(item.type==="pickup"&&["PICKED_UP","COMPLETED"].includes(booking.status))
+          ||(item.type==="return"&&booking.status==="COMPLETED")) {
+        await deleteQueuedInspection(item.key);
+        synced++;
+        continue;
+      }
+      if((item.type==="pickup"&&booking.status!=="CONFIRMED")
+          ||(item.type==="return"&&booking.status!=="PICKED_UP"))continue;
+      const body=new FormData();
+      for(const [key,value] of Object.entries(item.fields))body.append(key,value);
+      for(const photo of item.photos)body.append("photos",photo.blob,photo.name);
+      await request(`/api/bookings/${item.bookingId}/${item.type}`,{method:"POST",body});
+      await deleteQueuedInspection(item.key);
+      synced++;
+    }
+    if(synced)toast(`${synced} offline inspection${synced===1?"":"s"} synced.`);
+  } catch(error) {
+    if(navigator.onLine&&!(error instanceof TypeError))toast(`Offline inspection sync paused: ${error.message}`,true);
+  }
 }
 async function protectedImage(path) {
   const headers=state.auth?{Authorization:`Basic ${state.auth}`}:{};
@@ -52,7 +131,7 @@ async function signIn(email,password) {
   if(!response.ok) throw new Error("Email or password is incorrect.");
   state.auth=btoa(`${email}:${password}`); sessionStorage.setItem("driveeasyAuth",state.auth);
   state.user=await request("/api/auth/me");
-  $("#auth").hidden=true; $("#app").hidden=false; buildNavigation(); openPage("dashboard");
+  $("#auth").hidden=true; $("#app").hidden=false; buildNavigation(); openPage("dashboard");syncOfflineInspections();
 }
 function buildNavigation() {
   const links=rolePages[state.user.role] || [];
@@ -78,12 +157,15 @@ function setDefaultDates() {
   $("#pickupAt").value=fmtInputDate(now); $("#returnAt").value=fmtInputDate(later);
 }
 async function openPage(page) {
+  if(page!=="tracking"&&state.trackingTimer){clearInterval(state.trackingTimer);state.trackingTimer=null;}
+  if(page!=="trips"&&state.driverGpsTimer){clearInterval(state.driverGpsTimer);state.driverGpsTimer=null;}
   state.page=page; buildNavigation(); $("#breadcrumb").textContent=(rolePages[state.user.role]||[]).find(item=>item[0]===page)?.[2]||"Workspace";
   $("#page").innerHTML='<div class="loading">Loading your workspace…</div>';
   try {
     const renderers={dashboard:dashboardPage,search:searchPage,rentals:rentalsPage,documents:documentsPage,
       help:helpPage,operations:operationsPage,verification:verificationPage,maintenance:maintenancePage,
-      complaints:complaintsPage,fleet:fleetPage,users:usersPage,reports:reportsPage,trips:tripsPage};
+      complaints:complaintsPage,fleet:fleetPage,users:usersPage,reports:reportsPage,trips:tripsPage,
+      tracking:trackingPage};
     await (renderers[page]||dashboardPage)();
   } catch(error) { $("#page").innerHTML=`<div class="panel">${empty("Could not load this page",error.message)}</div>`; }
 }
@@ -94,10 +176,14 @@ async function dashboardPage() {
   else if(d.role==="DRIVER"){await tripsPage();return;}
   else cards=metric("Revenue",cash(d.revenue),"Completed rental invoices","↗")+metric("Active rentals",d.activeRentals,"Currently on rent","▤")+metric("Late returns",d.lateRentals,"Past booked return time","◷")+metric("Fleet vehicles",d.vehicles,"Vehicles in the system","⌖");
   let extra="";
-  if(d.revenueByBranch) extra=`<div class="split-grid"><section class="panel"><div class="panel-heading"><div><h2>Revenue by branch</h2><p>Rental invoice totals</p></div></div>${barRows(d.revenueByBranch,"branch","revenue")}</section><section class="panel"><div class="panel-heading"><div><h2>Most rented vehicles</h2><p>Based on recorded bookings</p></div></div>${d.popularVehicles.length?d.popularVehicles.map(v=>`<div class="trip-card"><div><div class="trip-title">${esc(v.make)} ${esc(v.model)}</div><p>Rental history</p></div><strong>${v.rentals} trips</strong></div>`).join(""):empty("No bookings yet","Rental popularity appears after the first booking.")}</section></div>`;
-  const notes=await request("/api/notifications");
+  if(d.revenueByBranch) {
+    const popularVehicles=Array.isArray(d.popularVehicles)?d.popularVehicles:[];
+    extra=`<div class="split-grid"><section class="panel"><div class="panel-heading"><div><h2>Revenue by branch</h2><p>Rental invoice totals</p></div></div>${barRows(d.revenueByBranch,"branch","revenue")}</section><section class="panel"><div class="panel-heading"><div><h2>Most rented vehicles</h2><p>Based on recorded bookings</p></div></div>${popularVehicles.length?popularVehicles.map(v=>`<div class="trip-card"><div><div class="trip-title">${esc(v.make)} ${esc(v.model)}</div><p>Rental history</p></div><strong>${v.rentals} trips</strong></div>`).join(""):empty("No bookings yet","Rental popularity appears after the first booking.")}</section></div>`;
+  }
+  let notes=[];
+  try { notes=await request("/api/notifications"); } catch { notes=null; }
   $("#page").innerHTML=heading("YOUR DRIVEEASY","Good to see you, "+state.user.name.split(" ")[0],"Your rental workspace is all set.")
-    +`<div class="cards">${cards}</div>${extra}<section class="panel"><div class="panel-heading"><div><h2>Recent notifications</h2><p>Updates about your account and rentals</p></div></div>${notes.length?`<div class="notice-list">${notes.slice(0,5).map(n=>`<div class="notice">${esc(n.message)}<small>${dateText(n.created_at)}</small></div>`).join("")}</div>`:empty("You’re all caught up","New booking and service updates will appear here.")}</section>`;
+    +`<div class="cards">${cards}</div>${extra}<section class="panel"><div class="panel-heading"><div><h2>Recent notifications</h2><p>Updates about your account and rentals</p></div></div>${notes===null?empty("Notifications unavailable","Your overview is still available; try refreshing notifications later."):notes.length?`<div class="notice-list">${notes.slice(0,5).map(n=>`<div class="notice">${esc(n.message)}<small>${dateText(n.created_at)}</small></div>`).join("")}</div>`:empty("You’re all caught up","New booking and service updates will appear here.")}</section>`;
 }
 function barRows(rows,label,value) {
   if(!rows.length)return empty("No data yet","Branch statistics will show here.");
@@ -124,7 +210,7 @@ async function runSearch(form) {
   for(const [key,value] of Object.entries(data))if(value)params.set(key,value);
   const vehicles=await request(`/api/vehicles/search?${params}`); $("#searchCount").textContent=`${vehicles.length} car${vehicles.length===1?"":"s"} match your trip`;
   $("#vehicleResults").innerHTML=vehicles.length?vehicles.map(v=>`<article class="vehicle-card">
-    <div class="vehicle-image" style="background-image:url('${esc(v.image_url||"")}')"><span class="vehicle-tag">${esc(pretty(v.category))}</span></div>
+    <div class="vehicle-image" style="background-image:url('${vehicleImages[String(v.category||"").toUpperCase()]||vehicleImages.SEDAN}')"><span class="vehicle-tag">${esc(pretty(v.category))}</span></div>
     <div class="vehicle-body"><div class="vehicle-title"><div><h3>${esc(v.make)} ${esc(v.model)}</h3><small>${esc(v.registration_no)} · ${esc(pretty(v.transmission))}</small></div><div class="price">${cash(v.estimated_daily_rate)}<small> / day</small></div></div>
     <div class="vehicle-specs"><span>⌖ ${esc(v.city)}</span><span>◷ ${Number(v.mileage).toLocaleString()} km</span><span>${esc(v.branch_name)}</span></div>
     <button class="button button-dark button-small" data-book="${v.id}" data-branch="${v.branch_id}">Choose this car <span>→</span></button></div></article>`).join(""):empty("No cars available for those filters","Try another branch, category, or date range.");
@@ -197,8 +283,60 @@ async function reportsPage() {
 }
 async function tripsPage() {
   const rows=await request("/api/drivers/trips");
+  const activeTrip=rows.some(booking=>booking.status==="PICKED_UP");
   $("#page").innerHTML=heading("DRIVER WORKSPACE","My trips","Your assigned bookings and customer pickup details.")
-    +`<section class="panel"><div class="panel-heading"><div><h2>Trip schedule</h2><p>Update status as each pickup and drop-off is completed.</p></div></div>${rows.length?rows.map(b=>`<article class="trip-card"><div><div class="trip-title">${esc(b.make)} ${esc(b.model)} · ${esc(b.customer_name)}</div><p>${esc(b.customer_mobile)} · ${esc(b.pickup_address)}</p><p>${dateText(b.pickup_at)} → ${dateText(b.return_at)}</p></div><div class="action-row"><span>${status(b.driver_trip_status||"NOT_STARTED")}</span><button class="button button-outline button-small" data-trip-status="${b.id}" ${b.driver_trip_status==="COMPLETED"?"disabled":""}>Update trip</button></div></article>`).join(""):empty("No trips assigned","Your fleet manager will assign available trips here.")}</section>`;
+    +`${activeTrip?'<button id="driverGpsButton" class="button button-dark" type="button">Start live location sharing</button>':""}
+    <section class="panel"><div class="panel-heading"><div><h2>Trip schedule</h2><p>Update status as each pickup and drop-off is completed.</p></div></div>${rows.length?rows.map(b=>`<article class="trip-card"><div><div class="trip-title">${esc(b.make)} ${esc(b.model)} · ${esc(b.customer_name)}</div><p>${esc(b.customer_mobile)} · ${esc(b.pickup_address)}</p><p>${dateText(b.pickup_at)} → ${dateText(b.return_at)}</p></div><div class="action-row"><span>${status(b.driver_trip_status||"NOT_STARTED")}</span><button class="button button-outline button-small" data-trip-status="${b.id}" ${b.driver_trip_status==="COMPLETED"?"disabled":""}>Update trip</button></div></article>`).join(""):empty("No trips assigned","Your fleet manager will assign available trips here.")}</section>`;
+  const gpsButton=$("#driverGpsButton");
+  if(gpsButton&&state.driverGpsTimer)gpsButton.textContent="Stop live location sharing";
+}
+async function trackingPage() {
+  const vehicles=await request("/api/fleet/locations");
+  const selected=vehicles.find(vehicle=>String(vehicle.vehicle_id)===String(state.selectedVehicleId))
+    ||vehicles.find(vehicle=>vehicle.latitude!=null)||vehicles[0];
+  if(selected)state.selectedVehicleId=selected.vehicle_id;
+  const hasLocation=selected&&selected.latitude!=null&&selected.longitude!=null;
+  const lat=hasLocation?Number(selected.latitude):null;
+  const lon=hasLocation?Number(selected.longitude):null;
+  const bounds=hasLocation?`${lon-0.02}%2C${lat-0.02}%2C${lon+0.02}%2C${lat+0.02}`:"";
+  const mapUrl=hasLocation
+    ?`https://www.openstreetmap.org/export/embed.html?bbox=${bounds}&amp;layer=mapnik&amp;marker=${lat}%2C${lon}`
+    :"";
+  $("#page").innerHTML=heading("FLEET LOCATION","Live vehicle tracking","Driver location updates refresh every 20 seconds while sharing is enabled.")
+    +`<div class="split-grid"><section class="panel"><div class="panel-heading"><div><h2>${hasLocation?`${esc(selected.make)} ${esc(selected.model)} · ${esc(selected.registration_no)}`:"Vehicle map"}</h2><p>${hasLocation?`Last update ${dateText(selected.updated_at)}${selected.speed_kmh==null?"":` · ${Number(selected.speed_kmh).toFixed(1)} km/h`}`:"No driver locations have been received yet."}</p></div></div>
+      ${hasLocation?`<iframe title="OpenStreetMap vehicle location" src="${mapUrl}" width="100%" height="360" loading="lazy" referrerpolicy="no-referrer"></iframe>
+        <p class="muted">Map provided by OpenStreetMap. Vehicle coordinates are shared with the map provider when this page loads.</p>
+        <p><a class="report-link" href="https://www.openstreetmap.org/?mlat=${lat}&amp;mlon=${lon}#map=14/${lat}/${lon}" target="_blank" rel="noopener">Open this location in OpenStreetMap</a></p>`:empty("Waiting for GPS","A driver must start location sharing during an active trip.")}</section>
+      <section class="panel"><div class="panel-heading"><div><h2>Fleet vehicles</h2><p>Last known position is kept if a signal is lost.</p></div></div>
+      ${vehicles.length?vehicles.map(vehicle=>`<button class="trip-card track-vehicle" type="button" data-track-vehicle="${vehicle.vehicle_id}">
+        <span><strong>${esc(vehicle.registration_no)} · ${esc(vehicle.make)} ${esc(vehicle.model)}</strong><small>${esc(vehicle.branch_name)} · ${vehicle.latitude==null?"No GPS location":`${Number(vehicle.latitude).toFixed(5)}, ${Number(vehicle.longitude).toFixed(5)}`}</small></span>
+        <span>${vehicle.updated_at?dateText(vehicle.updated_at):"Not tracked"}</span></button>`).join(""):empty("No fleet vehicles","Add vehicles before tracking can begin.")}</section></div>`;
+  if(!state.trackingTimer)state.trackingTimer=setInterval(()=>{
+    if(state.page==="tracking")trackingPage().catch(error=>toast(error.message,true));
+  },20_000);
+}
+function startDriverGpsSharing(button) {
+  if(!navigator.geolocation){toast("This device does not provide GPS location.",true);return;}
+  if(state.driverGpsTimer){
+    clearInterval(state.driverGpsTimer);state.driverGpsTimer=null;
+    button.textContent="Start live location sharing";toast("Location sharing stopped.");return;
+  }
+  let hasReportedError=false;
+  const sendLocation=position=>{
+    hasReportedError=false;
+    const speed=position.coords.speed==null?null:Math.round(position.coords.speed*3.6*100)/100;
+    request("/api/drivers/location",{method:"POST",body:JSON.stringify({
+      latitude:position.coords.latitude,longitude:position.coords.longitude,speedKmh:speed
+    })}).catch(error=>toast(`Location update failed: ${error.message}`,true));
+  };
+  const locate=()=>navigator.geolocation.getCurrentPosition(sendLocation,error=>{
+    if(!hasReportedError){toast(`Could not read GPS location: ${error.message}`,true);hasReportedError=true;}
+    if(error.code===1&&state.driverGpsTimer){clearInterval(state.driverGpsTimer);state.driverGpsTimer=null;}
+  },{enableHighAccuracy:true,maximumAge:15_000,timeout:15_000});
+  locate();
+  state.driverGpsTimer=setInterval(locate,20_000);
+  button.textContent="Stop live location sharing";
+  toast("Location sharing started. Keep this page open during the trip.");
 }
 function formDataObject(form) {
   const result=Object.fromEntries(new FormData(form));
@@ -257,7 +395,15 @@ function inspectionEditor(bookingId, isReturn) {
       if(isReturn)alert(`Invoice total: ${cash(result.total)}\nAdditional payment: ${cash(result.balanceDue)}\nDeposit refund: ${cash(result.refund)}`);
       toast(isReturn?"Return inspection and invoice saved.":"Pickup inspection recorded.");
       openPage("operations");
-    } catch(error) { toast(error.message,true); }
+    } catch(error) {
+      if(!navigator.onLine||error instanceof TypeError){
+        try {
+          await storeOfflineInspection(bookingId,isReturn,form);
+          m.remove();
+          toast("Offline: inspection saved on this device and will sync when connection returns.");
+        } catch(storageError) { toast(`Could not save inspection offline: ${storageError.message}`,true); }
+      } else toast(error.message,true);
+    }
   });
 }
 function modal(title,content) {
@@ -324,6 +470,8 @@ $("#page").addEventListener("click",async event=>{
     if(button.matches("[data-blacklist]")){await request(`/api/users/${button.dataset.blacklist}/status`,{method:"PATCH",body:JSON.stringify({active:true,blacklisted:button.dataset.blacklisted==="true"})});toast("Customer access updated.");openPage("users");}
     if(button.matches("[data-resolve]")){const resolution=prompt("Resolution summary:");if(!resolution)return;await request(`/api/complaints/${button.dataset.resolve}`,{method:"PATCH",body:JSON.stringify({resolution})});toast("Complaint resolved.");openPage("complaints");}
     if(button.matches("[data-trip-status]")){const selected=prompt("Enter next trip status: STARTED, CUSTOMER_PICKED, or COMPLETED","STARTED");if(!selected)return;await request(`/api/drivers/trips/${button.dataset.tripStatus}/status`,{method:"PUT",body:JSON.stringify({status:selected.toUpperCase().replaceAll(" ","_")})});toast("Trip status updated.");openPage("trips");}
+    if(button.matches("#driverGpsButton"))startDriverGpsSharing(button);
+    if(button.matches("[data-track-vehicle]")){state.selectedVehicleId=button.dataset.trackVehicle;await trackingPage();}
     if(button.matches("#addVehicle"))await vehicleEditor();
     if(button.matches("[data-edit-vehicle]"))await vehicleEditor(button.dataset.editVehicle);
     if(button.matches("#addUser"))await accountEditor();
@@ -351,6 +499,8 @@ $("#notificationButton").addEventListener("click",async()=>{
 });
 
 if(state.auth){
-  request("/api/auth/me").then(user=>{state.user=user;$("#auth").hidden=true;$("#app").hidden=false;buildNavigation();openPage("dashboard");})
+  request("/api/auth/me").then(user=>{state.user=user;$("#auth").hidden=true;$("#app").hidden=false;buildNavigation();openPage("dashboard");syncOfflineInspections();})
     .catch(()=>logout(false));
 } else showAuth(false);
+
+window.addEventListener("online",syncOfflineInspections);
