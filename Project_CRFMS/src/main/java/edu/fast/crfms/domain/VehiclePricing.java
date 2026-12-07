@@ -27,6 +27,14 @@ public abstract class VehiclePricing {
         };
     }
 
+    public static VehiclePricing configured(BigDecimal dailyRate, BigDecimal multiplier, BigDecimal dailyAddon) {
+        return new VehiclePricing(dailyRate) {
+            @Override public BigDecimal calculateRent(long days) {
+                return rate(days, multiplier, dailyAddon);
+            }
+        };
+    }
+
     private static final class Economy extends VehiclePricing {
         private Economy(BigDecimal rate) { super(rate); }
         @Override public BigDecimal calculateRent(long days) {

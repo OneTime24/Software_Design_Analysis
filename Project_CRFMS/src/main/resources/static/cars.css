@@ -12,6 +12,38 @@
   background-position: center;
   background-size: cover;
 }
+.vehicle-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vehicle-image .vehicle-tag {
+  z-index: 1;
+}
+.category-rate-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+}
+.category-rate-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.category-rate-form input,
+.category-rate-form select {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+@media (max-width: 760px) {
+  .category-rate-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 .vehicle-image::after {
   position: absolute;
   inset: auto 0 0;

@@ -20,6 +20,7 @@ public class DemoData implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        seedCategories();
         if (jdbc.queryForObject("SELECT COUNT(*) FROM app_user", Integer.class) > 0) return;
 
         addUser("DriveEasy Admin", "admin@driveeasy.pk", "03000000001", "ADMIN", null, null, null);
@@ -42,6 +43,7 @@ public class DemoData implements CommandLineRunner {
         for (Object[] branch : branches) {
             jdbc.update("INSERT INTO branch(name,city,address) VALUES (?,?,?)", branch);
         }
+
         long lahore = branchId("Lahore Central");
         long lahoreAirport = branchId("Lahore Airport");
         long lahoreDha = branchId("Lahore DHA");
@@ -86,6 +88,19 @@ public class DemoData implements CommandLineRunner {
                 SELECT id,'Brake inspection',?,mileage+500,'SCHEDULED'
                 FROM vehicle WHERE registration_no='KHI-301'
                 """, LocalDate.now().plusDays(25));
+    }
+
+    private void seedCategories() {
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM vehicle_category", Integer.class) > 0) return;
+        jdbc.batchUpdate("""
+                INSERT INTO vehicle_category(category,name,daily_multiplier,daily_addon) VALUES (?,?,?,?)
+                """, List.of(
+                new Object[]{"ECONOMY", "Economy", new java.math.BigDecimal("1.000"), new java.math.BigDecimal("0")},
+                new Object[]{"SEDAN", "Sedan", new java.math.BigDecimal("1.100"), new java.math.BigDecimal("0")},
+                new Object[]{"SUV", "SUV", new java.math.BigDecimal("1.150"), new java.math.BigDecimal("0")},
+                new Object[]{"VAN", "Van", new java.math.BigDecimal("1.000"), new java.math.BigDecimal("1000")},
+                new Object[]{"LUXURY", "Luxury", new java.math.BigDecimal("1.250"), new java.math.BigDecimal("3000")}
+        ));
     }
 
     private long addUser(String name, String email, String mobile, String role, LocalDate birthday,

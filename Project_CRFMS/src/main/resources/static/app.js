@@ -7,7 +7,7 @@ const state = {
 };
 const rolePages = {
   CUSTOMER: [["dashboard","◫","Overview"],["search","⌕","Find a car"],["rentals","▤","My rentals"],["documents","▧","Documents"],["help","♡","Feedback & help"]],
-  BRANCH_STAFF: [["operations","◫","Counter desk"],["verification","▧","Verification"],["maintenance","⚙","Maintenance"],["complaints","♡","Complaints"]],
+  BRANCH_STAFF: [["operations","◫","Counter desk"],["verification","▧","Verification"],["customers","♙","Customers"],["maintenance","⚙","Maintenance"],["complaints","♡","Complaints"]],
   DRIVER: [["trips","↗","My trips"]],
   FLEET_MANAGER: [["dashboard","◫","Overview"],["fleet","▤","Fleet"],["operations","◷","Bookings"],["tracking","⌖","Live tracking"],["maintenance","⚙","Maintenance"],["complaints","♡","Complaints"],["reports","▥","Reports"]],
   ADMIN: [["dashboard","◫","Overview"],["fleet","▤","Fleet"],["operations","◷","Bookings"],["tracking","⌖","Live tracking"],["maintenance","⚙","Maintenance"],["users","♙","Accounts"],["complaints","♡","Complaints"],["reports","▥","Reports"]]
@@ -25,6 +25,12 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp
 const cash = value => "Rs. " + Number(value || 0).toLocaleString("en-PK");
 const pretty = value => String(value || "").toLowerCase().replaceAll("_"," ").replace(/\b\w/g, char => char.toUpperCase());
 const dateText = value => value ? new Date(value).toLocaleString("en-PK",{dateStyle:"medium",timeStyle:"short"}) : "—";
+function safeImage(value, fallback) {
+  try {
+    const url=new URL(value||fallback,location.origin);
+    return ["http:","https:"].includes(url.protocol)?url.href:fallback;
+  } catch { return fallback; }
+}
 
 async function request(path, options={}) {
   const headers = new Headers(options.headers || {});
@@ -163,7 +169,7 @@ async function openPage(page) {
   $("#page").innerHTML='<div class="loading">Loading your workspace…</div>';
   try {
     const renderers={dashboard:dashboardPage,search:searchPage,rentals:rentalsPage,documents:documentsPage,
-      help:helpPage,operations:operationsPage,verification:verificationPage,maintenance:maintenancePage,
+      help:helpPage,operations:operationsPage,verification:verificationPage,customers:customersPage,maintenance:maintenancePage,
       complaints:complaintsPage,fleet:fleetPage,users:usersPage,reports:reportsPage,trips:tripsPage,
       tracking:trackingPage};
     await (renderers[page]||dashboardPage)();
@@ -174,7 +180,7 @@ async function dashboardPage() {
   if(d.role==="CUSTOMER") cards=metric("All bookings",d.bookings,"Your rental history","▤")+metric("Active rentals",d.activeBookings,"Bookings in progress","↗");
   else if(d.role==="BRANCH_STAFF") cards=metric("Pending verification",d.pendingDocuments,"Documents to review","▧")+metric("Active rentals",d.activeRentals,"Vehicles currently out","↗")+metric("Open bookings",d.bookings,"Awaiting pickup or review","▤");
   else if(d.role==="DRIVER"){await tripsPage();return;}
-  else cards=metric("Revenue",cash(d.revenue),"Completed rental invoices","↗")+metric("Active rentals",d.activeRentals,"Currently on rent","▤")+metric("Late returns",d.lateRentals,"Past booked return time","◷")+metric("Fleet vehicles",d.vehicles,"Vehicles in the system","⌖");
+  else cards=metric("Revenue",cash(d.revenue),"Completed rental invoices","↗")+metric("Active rentals",d.activeRentals,"Currently on rent","▤")+metric("Late returns",d.lateRentals,"Past booked return time","◷")+metric("Fleet usage",`${Number(d.fleetUsage||0)}%`,"Vehicles currently rented","⌖")+metric("Pending maintenance",d.pendingMaintenance,"Due soon or at mileage","⚙");
   let extra="";
   if(d.revenueByBranch) {
     const popularVehicles=Array.isArray(d.popularVehicles)?d.popularVehicles:[];
@@ -191,14 +197,14 @@ function barRows(rows,label,value) {
   return rows.map(row=>`<div class="trip-card"><div class="trip-title">${esc(row[label])}</div><div style="width:48%;text-align:right"><strong>${cash(row[value])}</strong><div style="height:4px;background:#eaf0eb;border-radius:5px;margin-top:7px"><span style="display:block;width:${Math.round(Number(row[value])/maximum*100)}%;height:100%;background:#5b9777;border-radius:5px"></span></div></div></div>`).join("");
 }
 async function searchPage() {
-  const branches=await request("/api/branches");
+  const [branches,categories]=await Promise.all([request("/api/branches"),request("/api/categories")]);
   $("#page").innerHTML=heading("FIND YOUR RIDE","The road is calling.","Choose dates and filters to find an available car.")
     +`<form id="searchForm" class="panel"><div class="filter-grid search-grid">
       <div class="field"><label>City</label><select name="city"><option value="">All cities</option>${[...new Set(branches.map(b=>b.city))].map(c=>`<option>${esc(c)}</option>`).join("")}</select></div>
       <div class="field"><label>Branch</label><select name="branchId"><option value="">All branches</option>${branches.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></div>
       <div class="field"><label>Pickup</label><input id="pickupAt" name="pickupAt" type="datetime-local" required></div>
       <div class="field"><label>Return</label><input id="returnAt" name="returnAt" type="datetime-local" required></div>
-      <div class="field"><label>Category</label><select name="category"><option value="">Any category</option>${["ECONOMY","SEDAN","SUV","VAN","LUXURY"].map(c=>`<option value="${c}">${pretty(c)}</option>`).join("")}</select></div>
+      <div class="field"><label>Category</label><select name="category"><option value="">Any category</option>${categories.map(c=>`<option value="${esc(c.category)}">${esc(c.name)}</option>`).join("")}</select></div>
       <div class="field"><label>Transmission</label><select name="transmission"><option value="">Any</option><option>AUTOMATIC</option><option>MANUAL</option></select></div>
       <button class="button button-dark" type="submit">Search cars <span>→</span></button></div>
       <div class="filter-grid" style="grid-template-columns:1fr 1fr;max-width:430px;margin-top:13px"><div class="field"><label>Min. daily rate (Rs.)</label><input name="minPrice" type="number" min="0" placeholder="Any"></div><div class="field"><label>Max. daily rate (Rs.)</label><input name="maxPrice" type="number" min="0" placeholder="Any"></div></div></form>
@@ -210,7 +216,7 @@ async function runSearch(form) {
   for(const [key,value] of Object.entries(data))if(value)params.set(key,value);
   const vehicles=await request(`/api/vehicles/search?${params}`); $("#searchCount").textContent=`${vehicles.length} car${vehicles.length===1?"":"s"} match your trip`;
   $("#vehicleResults").innerHTML=vehicles.length?vehicles.map(v=>`<article class="vehicle-card">
-    <div class="vehicle-image" style="background-image:url('${vehicleImages[String(v.category||"").toUpperCase()]||vehicleImages.SEDAN}')"><span class="vehicle-tag">${esc(pretty(v.category))}</span></div>
+    <div class="vehicle-image"><img src="${esc(safeImage(v.image_url,vehicleImages[String(v.category||"").toUpperCase()]||vehicleImages.SEDAN))}" alt="${esc(v.make)} ${esc(v.model)}"><span class="vehicle-tag">${esc(pretty(v.category))}</span></div>
     <div class="vehicle-body"><div class="vehicle-title"><div><h3>${esc(v.make)} ${esc(v.model)}</h3><small>${esc(v.registration_no)} · ${esc(pretty(v.transmission))}</small></div><div class="price">${cash(v.estimated_daily_rate)}<small> / day</small></div></div>
     <div class="vehicle-specs"><span>⌖ ${esc(v.city)}</span><span>◷ ${Number(v.mileage).toLocaleString()} km</span><span>${esc(v.branch_name)}</span></div>
     <button class="button button-dark button-small" data-book="${v.id}" data-branch="${v.branch_id}">Choose this car <span>→</span></button></div></article>`).join(""):empty("No cars available for those filters","Try another branch, category, or date range.");
@@ -226,7 +232,7 @@ async function documentsPage() {
   $("#page").innerHTML=heading("CUSTOMER VERIFICATION","Your documents","Upload clear images of your CNIC and driving license for branch review.")
     +`<div class="split-grid"><section class="panel"><div class="panel-heading"><div><h2>Verification status</h2><p>Documents are encrypted when stored.</p></div>${status(docStatus)}</div><p class="muted" style="font-size:12px">Self-drive rentals require an approved license, age 21+, and a license valid through pickup.</p>
       <form id="documentsForm" class="stack-form"><label>CNIC front image<input name="cnicFront" type="file" accept="image/*" required></label><label>CNIC back image<input name="cnicBack" type="file" accept="image/*" required></label><label>Driving license image<input name="license" type="file" accept="image/*" required></label><button class="button button-dark" type="submit">Securely upload documents <span>→</span></button></form></section>
-      <section class="panel"><div class="panel-heading"><div><h2>Verification checklist</h2><p>Help us review your documents quickly.</p></div></div><div class="notice-list"><div class="notice">Images should be clear, readable, and in JPG or PNG format.</div><div class="notice">Your name and CNIC should match your customer account.</div><div class="notice">License expiry must be after the planned pickup date for self-drive rentals.</div></div></section></div>`;
+      <section class="panel"><div class="panel-heading"><div><h2>Verification checklist</h2><p>Help us review your documents quickly.</p></div></div><div class="notice-list"><div class="notice">Images should be clear, readable, and in JPG or PNG format.</div><div class="notice">Your name and CNIC should match your customer account.</div><div class="notice">For self-drive rentals, you must be at least 21 on pickup and your license must remain valid through return.</div></div></section></div>`;
 }
 async function helpPage() {
   const complaints=await request("/api/complaints");
@@ -251,6 +257,11 @@ async function verificationPage() {
     catch{target.textContent="Image could not be loaded";}
   }
 }
+async function customersPage() {
+  const rows=await request("/api/customers");
+  $("#page").innerHTML=heading("CUSTOMER ACCOUNTS","Customers","Review customer access and manage blacklisting.")
+    +`<section class="panel"><div class="panel-heading"><div><h2>Customer accounts</h2><p>${rows.length} registered customers</p></div></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Name</th><th>Contact</th><th>Account</th><th>Blacklisted</th><th>Action</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.email)}<br>${esc(c.mobile)}</td><td>${status(c.status)}</td><td>${c.blacklisted?"Yes":"No"}</td><td><button class="button ${c.blacklisted?"button-outline":"button-danger"} button-small" data-customer-blacklist="${c.id}" data-blacklisted="${!c.blacklisted}">${c.blacklisted?"Remove blacklist":"Blacklist"}</button></td></tr>`).join("")}</tbody></table></div>`:empty("No customers yet","Customer accounts created through sign-up will appear here.")}</section>`;
+}
 async function maintenancePage() {
   const [vehicles,rows]=await Promise.all([request("/api/vehicles"),request("/api/maintenance")]);
   const form=(state.user.role==="ADMIN"||state.user.role==="FLEET_MANAGER")?`<section class="panel"><div class="panel-heading"><div><h2>Schedule a service</h2><p>Service scheduling takes the vehicle out of search until work is completed.</p></div></div><form id="maintenanceForm" class="inline-form"><div class="field"><label>Vehicle</label><select name="vehicleId">${vehicles.map(v=>`<option value="${v.id}">${esc(v.registration_no)} — ${esc(v.make)} ${esc(v.model)}</option>`).join("")}</select></div><div class="field"><label>Service due date</label><input name="dueDate" type="date"></div><div class="field"><label>Due odometer (km)</label><input name="dueKm" type="number" min="1"></div><div class="field" style="grid-column:span 2"><label>Service description</label><input name="description" required></div><button class="button button-dark" type="submit">Schedule service</button></form></section>`:"";
@@ -258,11 +269,14 @@ async function maintenancePage() {
     +`<section class="panel"><div class="panel-heading"><div><h2>Maintenance schedule</h2><p>Due dates and odometer targets</p></div></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Vehicle</th><th>Service</th><th>Due</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(m=>`<tr><td>${esc(m.registration_no)}<br>${esc(m.make)} ${esc(m.model)}</td><td>${esc(m.description)}</td><td>${m.due_date||"—"}<br>${m.due_km?`${Number(m.due_km).toLocaleString()} km`:""}</td><td>${cash(m.cost)}</td><td>${status(m.status)}</td><td>${m.status==="SCHEDULED"?`<button class="button button-outline button-small" data-complete-maintenance="${m.id}">Complete</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:empty("No service records yet","Set up a service date or mileage target.")}</section>`;
 }
 async function fleetPage() {
-  const rows=await request("/api/vehicles"); const branches=await request("/api/branches");
+  const [rows,branches,categories]=await Promise.all([request("/api/vehicles"),request("/api/branches"),state.user.role==="ADMIN"?request("/api/categories/all"):request("/api/categories")]);
   const admin=state.user.role==="ADMIN";
   $("#page").innerHTML=heading("FLEET MANAGEMENT","DriveEasy fleet","Manage the vehicles available across your branches.",admin?'<button class="button button-dark" id="addVehicle">+ Add a vehicle</button>':"")
-    +`<section class="panel"><div class="panel-heading"><div><h2>Vehicles</h2><p>${rows.length} vehicles on the fleet register</p></div></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Vehicle</th><th>Category</th><th>Branch</th><th>Rate / day</th><th>Transmission</th><th>Status</th><th>Odometer</th>${admin?"<th>Action</th>":""}</tr></thead><tbody>${rows.map(v=>`<tr><td><strong>${esc(v.registration_no)}</strong><br>${esc(v.make)} ${esc(v.model)}</td><td>${pretty(v.category)}</td><td>${esc(v.branch_name)}</td><td>${cash(v.daily_rate)}</td><td>${pretty(v.transmission)}</td><td>${status(v.status)}</td><td>${Number(v.mileage).toLocaleString()} km</td>${admin?`<td><div class="action-row"><button class="button button-outline button-small" data-edit-vehicle="${v.id}">Edit</button><button class="button button-danger button-small" data-disable-vehicle="${v.id}">Disable</button></div></td>`:""}</tr>`).join("")}</tbody></table></div>`:empty("No vehicles","Add fleet vehicles to start taking bookings.")}</section>
-    ${admin?`<section class="panel"><div class="panel-heading"><div><h2>Branches</h2><p>Locations where customers collect and return vehicles</p></div><button class="button button-outline button-small" id="addBranch">+ Add branch</button></div>${branches.map(b=>`<div class="trip-card"><div><div class="trip-title">${esc(b.name)}</div><p>${esc(b.city)} · ${esc(b.address)}</p></div><button class="button button-outline button-small" data-edit-branch="${b.id}" data-name="${esc(b.name)}" data-city="${esc(b.city)}" data-address="${esc(b.address)}">Edit</button></div>`).join("")}</section>`:""}`;
+    +`<section class="panel"><div class="panel-heading"><div><h2>Vehicles</h2><p>${rows.length} vehicles on the fleet register</p></div></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Vehicle</th><th>Category</th><th>Branch</th><th>Rental rate / day</th><th>Transmission</th><th>Status</th><th>Odometer</th>${admin?"<th>Action</th>":""}</tr></thead><tbody>${rows.map(v=>`<tr><td><strong>${esc(v.registration_no)}</strong><br>${esc(v.make)} ${esc(v.model)}</td><td>${pretty(v.category)}</td><td>${esc(v.branch_name)}</td><td>${cash(v.estimated_daily_rate)}</td><td>${pretty(v.transmission)}</td><td>${status(v.status)}</td><td>${Number(v.mileage).toLocaleString()} km</td>${admin?`<td><div class="action-row"><button class="button button-outline button-small" data-edit-vehicle="${v.id}">Edit</button><button class="button button-danger button-small" data-disable-vehicle="${v.id}">Disable</button></div></td>`:""}</tr>`).join("")}</tbody></table></div>`:empty("No vehicles","Add fleet vehicles to start taking bookings.")}</section>
+    ${admin?`<section class="panel"><div class="panel-heading"><div><h2>Branches</h2><p>Locations where customers collect and return vehicles</p></div><button class="button button-outline button-small" id="addBranch">+ Add branch</button></div>${branches.map(b=>`<div class="trip-card"><div><div class="trip-title">${esc(b.name)}</div><p>${esc(b.city)} · ${esc(b.address)}</p></div><button class="button button-outline button-small" data-edit-branch="${b.id}" data-name="${esc(b.name)}" data-city="${esc(b.city)}" data-address="${esc(b.address)}">Edit</button></div>`).join("")}</section>
+    <section class="panel"><div class="panel-heading"><div><h2>Vehicle categories & rental rates</h2><p>Set each category's daily rate multiplier and add-on</p></div></div>
+    <form id="categoryForm" class="inline-form"><div class="field"><label>Category key</label><input name="category" pattern="[A-Za-z][A-Za-z0-9_]{1,29}" required></div><div class="field"><label>Display name</label><input name="name" required></div><div class="field"><label>Daily multiplier</label><input name="dailyMultiplier" type="number" min="0.001" step="0.001" value="1" required></div><div class="field"><label>Daily add-on (Rs.)</label><input name="dailyAddon" type="number" min="0" step="0.01" value="0" required></div><button class="button button-dark" type="submit">Add category</button></form>
+    ${categories.map(c=>`<form class="trip-card category-rate-form" data-category="${esc(c.category)}"><label>${esc(c.category)}<input name="name" value="${esc(c.name)}" required></label><label>Daily multiplier<input name="dailyMultiplier" type="number" min="0.001" step="0.001" value="${esc(c.daily_multiplier)}" required></label><label>Daily add-on (Rs.)<input name="dailyAddon" type="number" min="0" step="0.01" value="${esc(c.daily_addon)}" required></label><label>Active<select name="active"><option value="true" ${c.active?"selected":""}>Yes</option><option value="false" ${!c.active?"selected":""}>No</option></select></label><button class="button button-outline button-small" type="submit">Save</button></form>`).join("")}</section>`:""}`;
 }
 async function usersPage() {
   const rows=await request("/api/users");
@@ -343,18 +357,19 @@ function formDataObject(form) {
   for(const key of Object.keys(result)) if(result[key]==="") result[key]=null;
   return result;
 }
-function localToIso(value) { return value ? value.replace("T","")+":00" : ""; }
+function localToIso(value) { return value ? `${value}${value.length===16?":00":""}` : ""; }
 function apiDateToInput(value) {
   const date=new Date(value);return fmtInputDate(date);
 }
 async function vehicleEditor(id=null) {
-  const [branches,vehicles]=await Promise.all([request("/api/branches"),request("/api/vehicles")]);
+  const [branches,vehicles,categories]=await Promise.all([request("/api/branches"),request("/api/vehicles"),request("/api/categories/all")]);
   const vehicle=vehicles.find(item=>String(item.id)===String(id));
   const value=key=>esc(vehicle?.[key]??"");
+  const availableCategories=categories.filter(category=>category.active||category.category===vehicle?.category);
   const m=modal(vehicle?"Edit fleet vehicle":"Add fleet vehicle",`<form id="vehicleEditorForm" class="stack-form">
     <label>Registration number<input name="registrationNo" value="${value("registration_no")}" required></label>
     <div class="split-grid"><label>Make<input name="make" value="${value("make")}" required></label><label>Model<input name="model" value="${value("model")}" required></label></div>
-    <div class="split-grid"><label>Category<select name="category">${["ECONOMY","SEDAN","SUV","VAN","LUXURY"].map(c=>`<option ${vehicle?.category===c?"selected":""}>${c}</option>`).join("")}</select></label><label>Branch<select name="branchId">${branches.map(b=>`<option value="${b.id}" ${String(b.id)===String(vehicle?.branch_id)?"selected":""}>${esc(b.name)}</option>`).join("")}</select></label></div>
+    <div class="split-grid"><label>Category<select name="category">${availableCategories.map(c=>`<option value="${esc(c.category)}" ${vehicle?.category===c.category?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label><label>Branch<select name="branchId">${branches.map(b=>`<option value="${b.id}" ${String(b.id)===String(vehicle?.branch_id)?"selected":""}>${esc(b.name)}</option>`).join("")}</select></label></div>
     <div class="split-grid"><label>Daily rate (Rs.)<input name="dailyRate" type="number" min="1" value="${value("daily_rate")}" required></label><label>Transmission<select name="transmission"><option ${vehicle?.transmission==="AUTOMATIC"?"selected":""}>AUTOMATIC</option><option ${vehicle?.transmission==="MANUAL"?"selected":""}>MANUAL</option></select></label></div>
     <div class="split-grid"><label>Odometer (km)<input name="mileage" type="number" min="0" value="${value("mileage")||"0"}"></label><label>Photo URL<input name="imageUrl" value="${value("image_url")}"></label></div>
     <button class="button button-dark" type="submit">${vehicle?"Save vehicle":"Add vehicle"}</button></form>`);
@@ -408,7 +423,9 @@ function inspectionEditor(bookingId, isReturn) {
 }
 function modal(title,content) {
   const wrap=document.createElement("div"); wrap.className="modal-backdrop";
-  wrap.innerHTML=`<section class="modal"><div class="panel-heading"><h2>${esc(title)}</h2><button class="icon-button" data-close-modal aria-label="Close">×</button></div>${content}</section>`;
+  wrap.innerHTML=`<section class="modal"><div class="panel-heading"><h2>${esc(title)}</h2><button type="button" class="icon-button" data-close-modal aria-label="Close">×</button></div>${content}</section>`;
+  wrap.querySelector("[data-close-modal]").addEventListener("click",()=>wrap.remove());
+  wrap.addEventListener("click",event=>{if(event.target===wrap)wrap.remove();});
   document.body.append(wrap); return wrap;
 }
 
@@ -436,6 +453,8 @@ $("#page").addEventListener("submit",async event=>{
     if(form.id==="maintenanceForm"){const d=formDataObject(form);d.vehicleId=Number(d.vehicleId);d.dueKm=d.dueKm?Number(d.dueKm):null;await request("/api/maintenance",{method:"POST",body:JSON.stringify(d)});toast("Maintenance scheduled.");openPage("maintenance");}
     if(form.id==="feedbackForm"){const d=formDataObject(form);d.bookingId=Number(d.bookingId);d.rating=Number(d.rating);await request("/api/feedback",{method:"POST",body:JSON.stringify(d)});toast("Thanks for sharing your feedback.");openPage("help");}
     if(form.id==="complaintForm"){const d=formDataObject(form);if(d.bookingId)d.bookingId=Number(d.bookingId);await request("/api/complaints",{method:"POST",body:JSON.stringify(d)});toast("Your complaint was submitted.");openPage(state.user.role==="CUSTOMER"?"help":"complaints");}
+    if(form.id==="categoryForm"){const d=formDataObject(form);d.category=d.category.toUpperCase();d.dailyMultiplier=Number(d.dailyMultiplier);d.dailyAddon=Number(d.dailyAddon);d.active=true;await request("/api/categories",{method:"POST",body:JSON.stringify(d)});toast("Vehicle category added.");openPage("fleet");}
+    if(form.matches(".category-rate-form")){const d=formDataObject(form);d.category=form.dataset.category;d.dailyMultiplier=Number(d.dailyMultiplier);d.dailyAddon=Number(d.dailyAddon);d.active=d.active==="true";await request(`/api/categories/${encodeURIComponent(d.category)}`,{method:"PUT",body:JSON.stringify(d)});toast("Category and rental rate updated.");openPage("fleet");}
   }catch(error){toast(error.message,true);}
 });
 $("#page").addEventListener("change",event=>{
@@ -468,6 +487,7 @@ $("#page").addEventListener("click",async event=>{
     if(button.matches("[data-disable-vehicle]")&&confirm("Disable this vehicle? It will disappear from search.")){await request(`/api/vehicles/${button.dataset.disableVehicle}`,{method:"DELETE"});toast("Vehicle disabled.");openPage("fleet");}
     if(button.matches("[data-user-active]")){await request(`/api/users/${button.dataset.userActive}/status`,{method:"PATCH",body:JSON.stringify({active:button.dataset.active==="true",blacklisted:button.dataset.blacklisted==="true"})});toast("Account status updated.");openPage("users");}
     if(button.matches("[data-blacklist]")){await request(`/api/users/${button.dataset.blacklist}/status`,{method:"PATCH",body:JSON.stringify({active:true,blacklisted:button.dataset.blacklisted==="true"})});toast("Customer access updated.");openPage("users");}
+    if(button.matches("[data-customer-blacklist]")){await request(`/api/customers/${button.dataset.customerBlacklist}/blacklist`,{method:"PATCH",body:JSON.stringify({blacklisted:button.dataset.blacklisted==="true"})});toast("Customer blacklist status updated.");openPage("customers");}
     if(button.matches("[data-resolve]")){const resolution=prompt("Resolution summary:");if(!resolution)return;await request(`/api/complaints/${button.dataset.resolve}`,{method:"PATCH",body:JSON.stringify({resolution})});toast("Complaint resolved.");openPage("complaints");}
     if(button.matches("[data-trip-status]")){const selected=prompt("Enter next trip status: STARTED, CUSTOMER_PICKED, or COMPLETED","STARTED");if(!selected)return;await request(`/api/drivers/trips/${button.dataset.tripStatus}/status`,{method:"PUT",body:JSON.stringify({status:selected.toUpperCase().replaceAll(" ","_")})});toast("Trip status updated.");openPage("trips");}
     if(button.matches("#driverGpsButton"))startDriverGpsSharing(button);
@@ -483,14 +503,13 @@ $("#page").addEventListener("click",async event=>{
       const m=modal("Edit branch details",`<form id="editBranchForm" class="stack-form"><label>Branch name<input name="name" value="${button.dataset.name}" required></label><label>City<input name="city" value="${button.dataset.city}" required></label><label>Address<input name="address" value="${button.dataset.address}" required></label><button class="button button-dark">Save branch</button></form>`);
       $("#editBranchForm",m).addEventListener("submit",async e=>{e.preventDefault();try{await request(`/api/branches/${button.dataset.editBranch}`,{method:"PUT",body:JSON.stringify(formDataObject(e.currentTarget))});m.remove();toast("Branch updated.");openPage("fleet");}catch(error){toast(error.message,true);}});
     }
-    if(button.matches("[data-invoice]")){const b=(await request("/api/bookings/mine")).find(row=>String(row.id)===button.dataset.invoice);alert(`DriveEasy invoice #${b.invoice_id}\nRental: ${cash(b.rent_amount)}\nTotal: ${cash(b.total_amount)}\nDeposit: ${cash(b.deposit)}\nRefund: ${cash(b.refund_amount)}`);}
+    if(button.matches("[data-invoice]")){const b=(await request("/api/bookings/mine")).find(row=>String(row.id)===button.dataset.invoice);alert(`DriveEasy invoice #${b.invoice_id}\nRental: ${cash(b.rent_amount)}\nDriver: ${cash(b.driver_charge)}\nLate return: ${cash(b.late_charge)}\nFuel: ${cash(b.fuel_charge)}\nExtra mileage: ${cash(b.mileage_charge)}\nDamage: ${cash(b.damage_charge)}\nOther branch: ${cash(b.extra_branch_fee)}\nTotal: ${cash(b.total_amount)}\nDeposit: ${cash(b.deposit)}\nRefund: ${cash(b.refund_amount)}`);}
     if(button.matches("#exportReport")){
       const headers=state.auth?{Authorization:`Basic ${state.auth}`}:{};
       const response=await fetch("/api/reports/export",{headers});if(!response.ok)throw new Error("Report export failed.");
       const url=URL.createObjectURL(await response.blob());const link=document.createElement("a");link.href=url;link.download="driveeasy-branch-report.csv";link.click();URL.revokeObjectURL(url);
     }
     if(button.matches("[data-refresh]"))openPage(state.page);
-    if(button.matches("[data-close-modal]"))button.closest(".modal-backdrop").remove();
   }catch(error){toast(error.message,true);}
 });
 $("#notificationButton").addEventListener("click",async()=>{

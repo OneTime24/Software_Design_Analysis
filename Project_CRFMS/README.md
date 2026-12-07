@@ -43,9 +43,10 @@ Use the demo account selector on the sign-in screen for quick access. Registerin
 - Vehicle search by city, branch, dates, category, price, and transmission, using overlapping booking windows and scheduled service to filter availability.
 - Simulated security deposits and payment methods; booking cancellation and simulated deposit refunds.
 - CNIC/license image upload, AES-GCM encrypted files at rest, staff approval/rejection, and self-drive age/license-expiry checks.
-- Vehicle/branch administration, account disabling and customer blacklisting, driver assignment, driver trip views, and trip status updates.
+- Vehicle/branch/category administration, configurable category rates, vehicle photo URLs, account disabling, and customer blacklisting by staff or admins.
+- Driver assignment, driver trip views, trip status updates, and current fleet utilization in management dashboards.
 - Digital agreement acceptance; immutable pickup/return inspection records with fuel, odometer, damage notes, and photo references.
-- Return billing for rental, driver, late hours, fuel, extra mileage, damage, and a different return branch; invoice totals and deposit refunds.
+- Return billing for rental, driver, late hours, fuel, extra mileage, damage, and a different return branch; the vehicle moves to the return branch and invoice totals use the rate captured when booked.
 - Maintenance scheduling/history, service completion, fleet availability changes, in-app notifications, customer feedback, and complaints.
 - Role-specific dashboards and CSV branch revenue reports.
 
@@ -53,7 +54,7 @@ Use the demo account selector on the sign-in screen for quick access. Registerin
 
 Passwords are stored as BCrypt hashes and document images are encrypted with AES-GCM. Set `DOCUMENT_ENCRYPTION_KEY` to a private, persistent secret before uploading real documents; the built-in key is only for local demonstration. Basic authentication is used for this localhost course prototype and should be replaced with HTTPS-backed session/OAuth authentication before deployment. Payment is simulated; do not enter real card or wallet details.
 
-This prototype does not connect to real GPS hardware, send SMS/email, process actual payments, or perform the SRS's nightly automatic database backup. In-app reminders and notifications are implemented; inspection photos are uploaded and encrypted, and saved inspection records cannot be edited or deleted through the API. The report/video deliverables are not part of the application code.
+This prototype does not connect to real GPS hardware, send SMS/email, or process actual payments. In-app reminders and notifications are implemented. Nightly database archives are written to `data/backups/` by default (configurable with `DATABASE_BACKUP_DIR`), include the schema, database records, and encrypted documents, and retain the 14 newest DriveEasy archives. Inspection photos are uploaded and encrypted, and saved inspection records cannot be edited or deleted through the API. The report/video deliverables are not part of the application code.
 
 ## Checks
 

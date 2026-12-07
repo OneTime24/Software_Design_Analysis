@@ -41,6 +41,26 @@ public class RentalReminderScheduler {
                 sendOnce(userId, "Late return alert: booking #" + id + " is past its return time.");
             }
         }
+        notifyMaintenanceDue();
+    }
+
+    private void notifyMaintenanceDue() {
+        List<Map<String, Object>> records = jdbc.queryForList("""
+                SELECT m.id,m.vehicle_id,v.registration_no,m.description
+                FROM maintenance m JOIN vehicle v ON v.id=m.vehicle_id
+                WHERE m.status='SCHEDULED' AND
+                    ((m.due_date IS NOT NULL AND m.due_date<=CURRENT_DATE+7)
+                     OR (m.due_km IS NOT NULL AND m.due_km<=v.mileage+1000))
+                """);
+        List<Long> managers = jdbc.queryForList("""
+                SELECT id FROM app_user WHERE role IN ('ADMIN','FLEET_MANAGER') AND status='ACTIVE'
+                """, Long.class);
+        for (Map<String, Object> record : records) {
+            long maintenanceId = ((Number) record.get("id")).longValue();
+            String message = "Maintenance due for " + record.get("registration_no") + ": "
+                    + record.get("description") + " (service #" + maintenanceId + ").";
+            for (long managerId : managers) sendOnce(managerId, message);
+        }
     }
 
     private boolean isWithin(LocalDateTime now, LocalDateTime event, long hours) {

@@ -17,6 +17,9 @@
 | Maintenance scheduling, completion, and vehicle availability states | PASS |
 | Notifications, feedback, complaints, dashboards, and CSV reports | PASS |
 | Static app assets and navigation across all role pages | PASS |
+| Database archive content, restoration, and backup retention | PASS |
+| PostgreSQL 16 profile startup, schema seeding, dashboards, search, and booking lifecycle | PASS |
+| Customer reservation dialog open, close-button, and backdrop behavior | PASS |
 
 The API count comprises 65 workflow checks, 25 validation/state checks, and 16 cancellation, eligibility, and permission checks. Browser QA also verified sign-up followed by sign-in, all seeded roles, and each role's available navigation pages.
 
@@ -29,15 +32,20 @@ The API count comprises 65 workflow checks, 25 validation/state checks, and 16 c
 - Changed admin updates of nonexistent vehicles, branches, users, and complaints to return `404` rather than a success response. Vehicle creation/editing now validates that the referenced branch is active.
 - Centralized vehicle-status recalculation so completing a rental or maintenance work does not incorrectly mark an actively rented or service-due vehicle as available.
 - Made document storage location configurable to keep QA uploads isolated.
+- Included configurable vehicle-category pricing in database backups and limited retention cleanup to DriveEasy archive files.
+- Fixed the reservation dialog close button, whose delegated handler was listening on a different DOM subtree.
 
 ## Verification
 
 - `./mvnw -q test` — passed, including three new controller regression tests.
 - `node --check src/main/resources/static/app.js` — passed.
 - `git diff --check` — passed.
+- Backup archive tests verify category-pricing data is present and retention preserves unrelated ZIP files.
 - End-to-end API matrix against a fresh in-memory H2 instance — 106 checks passed.
 - Browser checks against the five seeded roles — passed.
+- Firefox UI regression verified opening the reservation dialog, closing from its close button, preserving it when clicking inside, and dismissing it via the backdrop.
+- PostgreSQL 16 profile against a disposable local instance: schema/demo seeding, all five role dashboards, category/vehicle search, booking, and cancellation/refund — passed.
 
 ## Scope and limitations
 
-The API matrix used an isolated in-memory H2 database; PostgreSQL deployment was not separately exercised. Payment actions are simulated by the course prototype and do not connect to a real payment provider. Presentation-prompt, video, and GitHub-publishing deliverables are outside this QA pass.
+The broad 106-check API matrix used an isolated in-memory H2 database; PostgreSQL was separately smoke-tested for startup, seeded data, dashboard/search queries, and booking writes. Payment actions are simulated by the course prototype and do not connect to a real payment provider. Presentation-prompt, video, and GitHub-publishing deliverables are outside this QA pass.

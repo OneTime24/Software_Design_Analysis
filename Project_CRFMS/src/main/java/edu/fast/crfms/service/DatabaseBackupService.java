@@ -30,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -38,9 +39,10 @@ import java.util.zip.ZipOutputStream;
 public class DatabaseBackupService {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBackupService.class);
     private static final List<String> TABLES = List.of(
-            "app_user", "branch", "vehicle", "customer_document", "booking", "inspection", "invoice",
+            "app_user", "branch", "vehicle_category", "vehicle", "customer_document", "booking", "inspection", "invoice",
             "payment", "maintenance", "notification", "feedback", "complaint", "vehicle_location");
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    private static final Pattern BACKUP_FILENAME = Pattern.compile("driveeasy-\\d{8}-\\d{6}\\.zip");
 
     private final JdbcTemplate jdbc;
     private final DataSource dataSource;
@@ -217,7 +219,7 @@ public class DatabaseBackupService {
 
     private void removeOldBackups(Path directory) throws IOException {
         try (Stream<Path> files = Files.list(directory)) {
-            List<Path> oldBackups = files.filter(path -> path.getFileName().toString().endsWith(".zip"))
+            List<Path> oldBackups = files.filter(path -> BACKUP_FILENAME.matcher(path.getFileName().toString()).matches())
                     .sorted((left, right) -> right.getFileName().toString().compareTo(left.getFileName().toString()))
                     .skip(14)
                     .toList();

@@ -66,20 +66,13 @@ public class CrfmsController {
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) String pickupAt,
             @RequestParam(required = false) String returnAt) {
-        String estimatedRate = """
-                CASE UPPER(v.category)
-                  WHEN 'SEDAN' THEN v.daily_rate*1.10
-                  WHEN 'SUV' THEN v.daily_rate*1.15
-                  WHEN 'VAN' THEN v.daily_rate+1000
-                  WHEN 'LUXURY' THEN v.daily_rate*1.25+3000
-                  ELSE v.daily_rate
-                END
-                """;
+        String estimatedRate = "v.daily_rate*vc.daily_multiplier+vc.daily_addon";
         StringBuilder sql = new StringBuilder("""
                 SELECT v.id,v.registration_no,v.make,v.model,v.category,v.branch_id,b.name branch_name,
                        b.city,v.daily_rate,""" + estimatedRate + """
                        AS estimated_daily_rate,v.transmission,v.mileage,v.status,v.image_url
                 FROM vehicle v JOIN branch b ON b.id=v.branch_id
+                JOIN vehicle_category vc ON vc.category=v.category AND vc.active=TRUE
                 WHERE v.enabled=TRUE AND v.status NOT IN ('UNDER_MAINTENANCE','DISABLED','RENTED')
                   AND b.active=TRUE
                 """);
@@ -123,8 +116,55 @@ public class CrfmsController {
             args.add(Timestamp.valueOf(pickup));
             args.add(returning.toLocalDate());
         }
-        sql.append(" ORDER BY v.daily_rate");
+        sql.append(" ORDER BY estimated_daily_rate");
         return jdbc.queryForList(sql.toString(), args.toArray());
+    }
+
+    @GetMapping("/categories")
+    public List<Map<String, Object>> categories() {
+        return jdbc.queryForList("""
+                SELECT category,name,daily_multiplier,daily_addon FROM vehicle_category
+                WHERE active=TRUE ORDER BY name
+                """);
+    }
+
+    @GetMapping("/categories/all")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<Map<String, Object>> allCategories() {
+        return jdbc.queryForList("SELECT * FROM vehicle_category ORDER BY name");
+    }
+
+    @PostMapping("/categories")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(CREATED)
+    public Map<String, Object> addCategory(@Valid @RequestBody CategoryRequest request) {
+        String category = request.category().trim().toUpperCase(Locale.ROOT);
+        try {
+            jdbc.update("""
+                    INSERT INTO vehicle_category(category,name,daily_multiplier,daily_addon)
+                    VALUES (?,?,?,?)
+                    """, category, request.name().trim(), request.dailyMultiplier(), request.dailyAddon());
+        } catch (org.springframework.dao.DuplicateKeyException exception) {
+            throw new ResponseStatusException(CONFLICT, "That vehicle category already exists");
+        }
+        return Map.of("message", "Vehicle category added");
+    }
+
+    @PutMapping("/categories/{category}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Map<String, Object> updateCategory(@PathVariable String category,
+                                               @Valid @RequestBody CategoryRequest request) {
+        String key = category.trim().toUpperCase(Locale.ROOT);
+        if (!key.equals(request.category().trim().toUpperCase(Locale.ROOT))) {
+            throw new ResponseStatusException(BAD_REQUEST, "Category key cannot be changed");
+        }
+        if (jdbc.update("""
+                UPDATE vehicle_category SET name=?,daily_multiplier=?,daily_addon=?,active=? WHERE category=?
+                """, request.name().trim(), request.dailyMultiplier(), request.dailyAddon(),
+                request.active(), key) == 0) {
+            throw new ResponseStatusException(NOT_FOUND, "Vehicle category was not found");
+        }
+        return Map.of("message", "Vehicle category updated");
     }
 
     @PostMapping("/documents")
@@ -157,7 +197,8 @@ public class CrfmsController {
     @PreAuthorize("hasAnyRole('BRANCH_STAFF','ADMIN')")
     public List<Map<String, Object>> pendingDocuments() {
         return jdbc.queryForList("""
-                SELECT d.id,d.customer_id,u.name customer_name,u.email,u.cnic,d.status,d.review_reason,d.updated_at
+                SELECT d.id,d.customer_id,u.name customer_name,u.email,u.cnic,u.blacklisted,
+                       d.status,d.review_reason,d.updated_at
                 FROM customer_document d JOIN app_user u ON u.id=d.customer_id
                 WHERE d.status='PENDING' ORDER BY d.updated_at
                 """);
@@ -225,11 +266,11 @@ public class CrfmsController {
         if ("SELF_DRIVE".equalsIgnoreCase(request.driveType())) {
             LocalDate birthDate = dateValue(customer.get("birth_date"));
             LocalDate licenseExpiry = dateValue(customer.get("license_expiry"));
-            if (birthDate == null || birthDate.plusYears(21).isAfter(LocalDate.now())) {
+            if (birthDate == null || birthDate.plusYears(21).isAfter(pickup.toLocalDate())) {
                 throw new ResponseStatusException(BAD_REQUEST, "Self-drive rentals require a customer aged 21 or older");
             }
-            if (licenseExpiry == null || licenseExpiry.isBefore(pickup.toLocalDate())) {
-                throw new ResponseStatusException(BAD_REQUEST, "A valid, unexpired driving license is required");
+            if (licenseExpiry == null || licenseExpiry.isBefore(returning.toLocalDate())) {
+                throw new ResponseStatusException(BAD_REQUEST, "A valid driving license is required through the return date");
             }
             String verification = jdbc.query("""
                     SELECT status FROM customer_document WHERE customer_id=?
@@ -239,8 +280,11 @@ public class CrfmsController {
                 throw new ResponseStatusException(BAD_REQUEST, "Upload your CNIC and license and wait for staff approval before self-drive booking");
             }
         }
-        Map<String, Object> vehicle = one("SELECT * FROM vehicle WHERE id=? AND enabled=TRUE FOR UPDATE",
-                request.vehicleId());
+        Map<String, Object> vehicle = one("""
+                SELECT v.*,c.daily_multiplier,c.daily_addon FROM vehicle v JOIN vehicle_category c
+                    ON c.category=v.category AND c.active=TRUE
+                WHERE v.id=? AND v.enabled=TRUE FOR UPDATE
+                """, request.vehicleId());
         int activeBranches = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM branch WHERE active=TRUE AND id IN (?,?)
                 """, Integer.class, request.pickupBranchId(), request.returnBranchId());
@@ -286,8 +330,9 @@ public class CrfmsController {
         jdbc.update(connection -> {
             var statement = connection.prepareStatement("""
                     INSERT INTO booking(customer_id,vehicle_id,pickup_branch_id,return_branch_id,pickup_at,
-                                        return_at,drive_type,status,deposit)
-                    VALUES (?,?,?,?,?,?,?,?,?)
+                                        return_at,drive_type,status,deposit,daily_rate_snapshot,
+                                        rate_multiplier_snapshot,rate_addon_snapshot)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
                     """, Statement.RETURN_GENERATED_KEYS);
             statement.setLong(1, customerId);
             statement.setLong(2, request.vehicleId());
@@ -298,6 +343,9 @@ public class CrfmsController {
             statement.setString(7, request.driveType().toUpperCase(Locale.ROOT));
             statement.setString(8, status);
             statement.setBigDecimal(9, deposit);
+            statement.setBigDecimal(10, decimal(vehicle.get("daily_rate")));
+            statement.setBigDecimal(11, decimal(vehicle.get("daily_multiplier")));
+            statement.setBigDecimal(12, decimal(vehicle.get("daily_addon")));
             return statement;
         }, key);
         Map<String, Object> generatedKeys = Objects.requireNonNull(key.getKeys());
@@ -318,7 +366,9 @@ public class CrfmsController {
     public List<Map<String, Object>> myBookings(@AuthenticationPrincipal UserDetails principal) {
         return jdbc.queryForList("""
                 SELECT bk.*,v.make,v.model,v.registration_no,b.name pickup_branch,
-                       rb.name return_branch,i.id invoice_id,i.total_amount,i.refund_amount
+                       rb.name return_branch,i.id invoice_id,i.rent_amount,i.driver_charge,i.late_charge,
+                       i.fuel_charge,i.mileage_charge,i.damage_charge,i.extra_branch_fee,
+                       i.total_amount,i.refund_amount
                 FROM booking bk JOIN vehicle v ON v.id=bk.vehicle_id
                 JOIN branch b ON b.id=bk.pickup_branch_id JOIN branch rb ON rb.id=bk.return_branch_id
                 LEFT JOIN invoice i ON i.booking_id=bk.id
@@ -374,7 +424,7 @@ public class CrfmsController {
         if (number(booking, "customer_id") != userId(principal)) {
             throw new ResponseStatusException(FORBIDDEN, "You can only cancel your own booking");
         }
-        if (LocalDateTime.now().isAfter(dateTime(booking.get("pickup_at")))) {
+        if (!LocalDateTime.now().isBefore(dateTime(booking.get("pickup_at")))) {
             throw new ResponseStatusException(BAD_REQUEST, "Bookings cannot be cancelled after pickup time");
         }
         if (!List.of("PENDING_VERIFICATION", "CONFIRMED").contains(string(booking, "status"))) {
@@ -474,9 +524,17 @@ public class CrfmsController {
         long days = Math.max(1, (long) Math.ceil(Duration.between(
                 dateTime(booking.get("pickup_at")), dateTime(booking.get("return_at")))
                 .toMinutes() / 1440.0));
-        Map<String, Object> vehicle = one("SELECT * FROM vehicle WHERE id=?", number(booking, "vehicle_id"));
-        BigDecimal rent = VehiclePricing.forCategory(string(vehicle, "category"), decimal(vehicle.get("daily_rate")))
-                .calculateRent(days);
+        Map<String, Object> vehicle = one("""
+                SELECT v.*,c.daily_multiplier,c.daily_addon FROM vehicle v
+                JOIN vehicle_category c ON c.category=v.category WHERE v.id=?
+                """, number(booking, "vehicle_id"));
+        BigDecimal rate = booking.get("daily_rate_snapshot") == null
+                ? decimal(vehicle.get("daily_rate")) : decimal(booking.get("daily_rate_snapshot"));
+        BigDecimal multiplier = booking.get("rate_multiplier_snapshot") == null
+                ? decimal(vehicle.get("daily_multiplier")) : decimal(booking.get("rate_multiplier_snapshot"));
+        BigDecimal addon = booking.get("rate_addon_snapshot") == null
+                ? decimal(vehicle.get("daily_addon")) : decimal(booking.get("rate_addon_snapshot"));
+        BigDecimal rent = VehiclePricing.configured(rate, multiplier, addon).calculateRent(days);
         BigDecimal driver = "WITH_DRIVER".equals(string(booking, "drive_type"))
                 ? new BigDecimal("3000").multiply(BigDecimal.valueOf(days)) : BigDecimal.ZERO;
         long lateHours = Math.max(0, (long) Math.ceil(Duration.between(
@@ -506,8 +564,8 @@ public class CrfmsController {
         }
         jdbc.update("UPDATE booking SET status='COMPLETED' WHERE id=?", id);
         long vehicleId = number(booking, "vehicle_id");
-        jdbc.update("UPDATE vehicle SET mileage=?,fuel_level=? WHERE id=?",
-                request.odometer(), request.fuelLevel(), vehicleId);
+        jdbc.update("UPDATE vehicle SET mileage=?,fuel_level=?,branch_id=? WHERE id=?",
+                request.odometer(), request.fuelLevel(), number(booking, "return_branch_id"), vehicleId);
         refreshVehicleStatus(vehicleId);
         notifications.send(number(booking, "customer_id"),
                 "Return complete. Invoice total Rs. " + total + "; deposit refund Rs. " + refund + ".");
@@ -549,10 +607,12 @@ public class CrfmsController {
         if (!"WITH_DRIVER".equals(string(booking, "drive_type"))) {
             throw new ResponseStatusException(BAD_REQUEST, "Only bookings with a driver can be assigned a driver");
         }
-        int eligibleDriver = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM app_user WHERE id=? AND role='DRIVER' AND status='ACTIVE'
-                """, Integer.class, request.driverId());
-        if (eligibleDriver == 0) throw new ResponseStatusException(BAD_REQUEST, "Select an active driver account");
+        if (!"CONFIRMED".equals(string(booking, "status"))
+                || !LocalDateTime.now().isBefore(dateTime(booking.get("pickup_at")))) {
+            throw new ResponseStatusException(BAD_REQUEST, "Drivers can only be assigned to confirmed future bookings");
+        }
+        one("SELECT id FROM app_user WHERE id=? AND role='DRIVER' AND status='ACTIVE' FOR UPDATE",
+                request.driverId());
         int conflictingTrips = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM booking WHERE driver_id=?
                     AND status NOT IN ('CANCELLED','COMPLETED') AND pickup_at < ? AND return_at > ?
@@ -644,13 +704,21 @@ public class CrfmsController {
                 result.put("lateRentals", jdbc.queryForObject("""
                         SELECT COUNT(*) FROM booking WHERE status='PICKED_UP' AND return_at<CURRENT_TIMESTAMP
                         """, Integer.class));
-                result.put("vehicles", jdbc.queryForObject("SELECT COUNT(*) FROM vehicle WHERE enabled=TRUE", Integer.class));
+                int fleetSize = jdbc.queryForObject("SELECT COUNT(*) FROM vehicle WHERE enabled=TRUE", Integer.class);
+                result.put("vehicles", fleetSize);
                 result.put("pendingMaintenance", jdbc.queryForObject("""
                         SELECT COUNT(*) FROM maintenance m JOIN vehicle v ON v.id=m.vehicle_id
                         WHERE m.status='SCHEDULED' AND
                           ((m.due_date IS NOT NULL AND m.due_date<=CURRENT_DATE+7)
                             OR (m.due_km IS NOT NULL AND m.due_km<=v.mileage+1000))
                         """, Integer.class));
+                result.put("fleetUsage", jdbc.queryForObject("""
+                        SELECT CASE WHEN COUNT(DISTINCT v.id)=0 THEN 0
+                            ELSE ROUND(100.0*COUNT(DISTINCT CASE WHEN bk.status='PICKED_UP' THEN v.id END)
+                                /COUNT(DISTINCT v.id),1) END
+                        FROM vehicle v LEFT JOIN booking bk ON bk.vehicle_id=v.id AND bk.status='PICKED_UP'
+                        WHERE v.enabled=TRUE
+                        """, BigDecimal.class));
                 result.put("revenueByBranch", jdbc.queryForList("""
                         SELECT b.name branch,COALESCE(SUM(i.total_amount),0) revenue
                         FROM branch b LEFT JOIN booking bk ON bk.pickup_branch_id=b.id
@@ -658,7 +726,8 @@ public class CrfmsController {
                         """));
                 result.put("popularVehicles", jdbc.queryForList("""
                         SELECT v.make,v.model,COUNT(bk.id) rentals FROM vehicle v
-                        LEFT JOIN booking bk ON bk.vehicle_id=v.id GROUP BY v.id,v.make,v.model
+                        LEFT JOIN booking bk ON bk.vehicle_id=v.id AND bk.status IN ('PICKED_UP','COMPLETED')
+                        GROUP BY v.id,v.make,v.model
                         ORDER BY rentals DESC FETCH FIRST 5 ROWS ONLY
                         """));
             }
@@ -671,7 +740,9 @@ public class CrfmsController {
     @PreAuthorize("hasAnyRole('ADMIN','FLEET_MANAGER','BRANCH_STAFF')")
     public List<Map<String, Object>> vehicles() {
         return jdbc.queryForList("""
-                SELECT v.*,b.name branch_name FROM vehicle v JOIN branch b ON b.id=v.branch_id ORDER BY v.id
+                SELECT v.*,b.name branch_name,c.name category_name,
+                       v.daily_rate*c.daily_multiplier+c.daily_addon estimated_daily_rate FROM vehicle v
+                JOIN branch b ON b.id=v.branch_id JOIN vehicle_category c ON c.category=v.category ORDER BY v.id
                 """);
     }
 
@@ -679,6 +750,8 @@ public class CrfmsController {
     @PreAuthorize("hasRole('ADMIN')")
     public Map<String, Object> addVehicle(@Valid @RequestBody VehicleRequest request) {
         one("SELECT id FROM branch WHERE id=? AND active=TRUE", request.branchId());
+        one("SELECT category FROM vehicle_category WHERE category=? AND active=TRUE",
+                request.category().toUpperCase(Locale.ROOT));
         jdbc.update("""
                 INSERT INTO vehicle(registration_no,make,model,category,branch_id,daily_rate,transmission,mileage,image_url)
                 VALUES (?,?,?,?,?,?,?,?,?)
@@ -692,6 +765,8 @@ public class CrfmsController {
     @PreAuthorize("hasRole('ADMIN')")
     public Map<String, Object> editVehicle(@PathVariable long id, @Valid @RequestBody VehicleRequest request) {
         one("SELECT id FROM branch WHERE id=? AND active=TRUE", request.branchId());
+        one("SELECT category FROM vehicle_category WHERE category=? AND active=TRUE",
+                request.category().toUpperCase(Locale.ROOT));
         if (jdbc.update("""
                 UPDATE vehicle SET registration_no=?,make=?,model=?,category=?,branch_id=?,daily_rate=?,
                     transmission=?,mileage=?,image_url=? WHERE id=?
@@ -745,6 +820,27 @@ public class CrfmsController {
             throw new ResponseStatusException(NOT_FOUND, "User was not found");
         }
         return Map.of("message", "Account updated");
+    }
+
+    @GetMapping("/customers")
+    @PreAuthorize("hasAnyRole('BRANCH_STAFF','ADMIN')")
+    public List<Map<String, Object>> customers() {
+        return jdbc.queryForList("""
+                SELECT id,name,email,mobile,status,blacklisted FROM app_user
+                WHERE role='CUSTOMER' ORDER BY name
+                """);
+    }
+
+    @PatchMapping("/customers/{id}/blacklist")
+    @PreAuthorize("hasAnyRole('BRANCH_STAFF','ADMIN')")
+    public Map<String, Object> blacklistCustomer(@PathVariable long id,
+                                                  @Valid @RequestBody BlacklistRequest request) {
+        if (jdbc.update("""
+                UPDATE app_user SET blacklisted=? WHERE id=? AND role='CUSTOMER'
+                """, request.blacklisted(), id) == 0) {
+            throw new ResponseStatusException(NOT_FOUND, "Customer was not found");
+        }
+        return Map.of("blacklisted", request.blacklisted());
     }
 
     @PostMapping("/branches")
@@ -870,15 +966,16 @@ public class CrfmsController {
     public ResponseEntity<String> exportReport() {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT b.name branch,COUNT(DISTINCT bk.id) bookings,COALESCE(SUM(i.total_amount),0) revenue,
-                       COALESCE(SUM(i.late_charge),0) late_fines,COALESCE(SUM(i.damage_charge),0) damage_charges
+                       COALESCE(SUM(i.late_charge),0) late_fines,COALESCE(SUM(i.damage_charge),0) damage_charges,
+                       COUNT(DISTINCT CASE WHEN bk.status='PICKED_UP' THEN bk.vehicle_id END) active_vehicles
                 FROM branch b LEFT JOIN booking bk ON bk.pickup_branch_id=b.id
                 LEFT JOIN invoice i ON i.booking_id=bk.id GROUP BY b.name ORDER BY b.name
                 """);
-        StringBuilder csv = new StringBuilder("branch,bookings,revenue,late_fines,damage_charges\n");
+        StringBuilder csv = new StringBuilder("branch,bookings,revenue,late_fines,damage_charges,active_vehicles\n");
         for (Map<String, Object> row : rows) {
             csv.append(csvValue(row.get("branch"))).append(',').append(row.get("bookings")).append(',')
                     .append(row.get("revenue")).append(',').append(row.get("late_fines")).append(',')
-                    .append(row.get("damage_charges")).append('\n');
+                    .append(row.get("damage_charges")).append(',').append(row.get("active_vehicles")).append('\n');
         }
         return ResponseEntity.ok().contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=driveeasy-branch-report.csv")
@@ -915,14 +1012,14 @@ public class CrfmsController {
                     AND ((due_date IS NOT NULL AND due_date<=CURRENT_DATE)
                       OR (due_km IS NOT NULL AND due_km<=?))
                 """, Integer.class, vehicleId, intValue(vehicle, "mileage"));
-        int upcomingBookings = jdbc.queryForObject("""
+        int bookedVehicles = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM booking WHERE vehicle_id=?
-                    AND status NOT IN ('CANCELLED','COMPLETED')
-                    AND pickup_at<=CURRENT_TIMESTAMP+INTERVAL '24' HOUR
+                    AND status IN ('PENDING_VERIFICATION','CONFIRMED')
+                    AND return_at>CURRENT_TIMESTAMP
                 """, Integer.class, vehicleId);
         String status = activeRentals > 0 ? "RENTED"
                 : dueMaintenance > 0 ? "UNDER_MAINTENANCE"
-                : upcomingBookings > 0 ? "BOOKED" : "AVAILABLE";
+                : bookedVehicles > 0 ? "BOOKED" : "AVAILABLE";
         jdbc.update("UPDATE vehicle SET status=? WHERE id=?", status, vehicleId);
     }
 
@@ -1028,11 +1125,18 @@ public class CrfmsController {
     public record DriverAssignment(@Positive long driverId) {}
     public record TripStatus(@NotBlank String status) {}
     public record VehicleRequest(@NotBlank String registrationNo, @NotBlank String make, @NotBlank String model,
-                                 @Pattern(regexp = "(?i)ECONOMY|SEDAN|SUV|VAN|LUXURY") String category,
+                                 @NotBlank @Pattern(regexp = "(?i)[A-Z][A-Z0-9_]{1,29}") String category,
                                  @Positive long branchId, @Positive BigDecimal dailyRate,
                                  @Pattern(regexp = "(?i)MANUAL|AUTOMATIC") String transmission,
                                  @PositiveOrZero int mileage, String imageUrl) {}
+    public record CategoryRequest(
+            @NotBlank @Pattern(regexp = "[A-Za-z][A-Za-z0-9_]{1,29}") String category,
+            @NotBlank String name,
+            @NotNull @jakarta.validation.constraints.DecimalMin("0.001") BigDecimal dailyMultiplier,
+            @NotNull @jakarta.validation.constraints.DecimalMin("0.00") BigDecimal dailyAddon,
+            boolean active) {}
     public record UserStatus(boolean active, boolean blacklisted) {}
+    public record BlacklistRequest(boolean blacklisted) {}
     public record UserRequest(@NotBlank String name, @NotBlank @jakarta.validation.constraints.Email String email,
                               @NotBlank String mobile, @NotBlank @Pattern(regexp = ".{8,}") String password,
                               @NotBlank @Pattern(regexp = "(?i)CUSTOMER|BRANCH_STAFF|DRIVER|FLEET_MANAGER|ADMIN") String role,
