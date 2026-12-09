@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DriveEasy CRFMS - Project Overview</title>
+<style>
+@page { size: A4; margin: 15mm 16mm 15mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #23332d; font: 10pt/1.42 "Liberation Sans", Arial, sans-serif; }
+h1,h2,h3,p { margin-top: 0; }
+h1 { color: #143b2d; font-size: 30pt; line-height: 1.08; margin-bottom: 12pt; }
+h2 { color: #174b37; font-size: 17pt; margin-bottom: 7pt; }
+h3 { color: #1b6041; font-size: 11pt; margin-bottom: 3pt; }
+p { margin-bottom: 7pt; }
+.cover { height: 255mm; display: flex; flex-direction: column; justify-content: center; padding: 8mm; }
+.brand { color: #53836a; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
+.eyebrow { color: #5b8c70; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; font-size: 9pt; }
+.subtitle { font-size: 15pt; color: #496258; max-width: 150mm; }
+.coverbox { border-left: 4px solid #65a37d; padding: 5mm 7mm; margin-top: 13mm; background: #f0f5f1; }
+.pill { display: inline-block; border: 1px solid #b9d1c0; border-radius: 12px; color: #27563d; padding: 3px 8px; margin: 2px 3px 2px 0; font-size: 8pt; }
+.page { page-break-before: always; }
+.section-label { border-bottom: 2px solid #d5e5d9; padding-bottom: 5px; margin-bottom: 12px; }
+.grid { display: table; width: 100%; border-spacing: 7px; margin: 0 -7px 8px; }
+.card { display: table-cell; width: 50%; vertical-align: top; background: #f3f7f4; border: 1px solid #dce8df; border-radius: 5px; padding: 9px 11px; }
+table { border-collapse: collapse; width: 100%; margin: 7px 0 11px; font-size: 8.6pt; }
+th { background: #214d38; color: white; text-align: left; }
+th,td { border: 1px solid #d8e2db; padding: 5px 7px; vertical-align: top; }
+tr:nth-child(even) td { background: #f6f8f6; }
+.flow { display: table; width: 100%; margin: 10px 0; }
+.step { display: table-cell; width: 20%; padding: 8px 7px; vertical-align: top; border-top: 3px solid #65a37d; background: #f2f7f3; }
+.step b { display: block; color: #174b37; margin-bottom: 3px; }
+.note { border-left: 3px solid #d29d45; padding: 6px 9px; background: #fbf7ed; }
+.code { font: 9pt "Liberation Mono", monospace; background: #f0f3f1; padding: 8px 10px; white-space: pre-wrap; border-radius: 4px; }
+.small { font-size: 8.3pt; color: #576b61; }
+.footer { margin-top: 10mm; border-top: 1px solid #d8e2db; padding-top: 4px; color: #718078; font-size: 8pt; }
+ul { padding-left: 17px; margin: 3px 0 7px; }
+li { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+<section class="cover">
+  <div class="brand">DriveEasy Rentals</div>
+  <p class="eyebrow" style="margin-top:32mm">Car Rental &amp; Fleet Management System</p>
+  <h1>One connected<br>rental operation.</h1>
+  <p class="subtitle">A working course prototype for managing vehicle discovery, bookings, customer verification, counter operations, drivers, returns, servicing, and reporting across multiple branches.</p>
+  <div style="margin-top:8mm">
+    <span class="pill">Java 17</span><span class="pill">Spring Boot 3.4</span><span class="pill">H2 / PostgreSQL</span><span class="pill">HTML, CSS, JavaScript</span>
+  </div>
+  <div class="coverbox">
+    <b>What it solves</b>
+    <p style="margin:4px 0 0">DriveEasy keeps rental decisions and records connected: availability checks prevent overlapping reservations, verification gates self-drive rentals, inspections feed return billing, and maintenance status feeds back into the searchable fleet.</p>
+  </div>
+  <p class="small" style="margin-top:24mm">Project overview and local start guide<br>Course prototype - payments and identity checks are simulated/workflow-based</p>
+</section>
+
+<section class="page">
+  <div class="section-label"><p class="eyebrow">01 / Product &amp; people</p><h2>One system, five roles</h2></div>
+  <p>DriveEasy joins customer-facing rentals with the staff work needed to operate a real-world fleet. The same booking record drives customer history, branch pickup/return work, driver assignments, invoices, notifications, and management dashboards.</p>
+  <table>
+    <tr><th>Role</th><th>What they do in DriveEasy</th></tr>
+    <tr><td><b>Customer</b></td><td>Searches by city, branch, dates, category, price, and transmission; books; uploads identity/license documents; signs the agreement; manages eligible future bookings; views invoices and notifications; submits feedback or complaints.</td></tr>
+    <tr><td><b>Branch staff</b></td><td>Reviews customer documents, manages counter pickup and return inspections, views customers and blacklists them, records maintenance completion, and resolves customer issues.</td></tr>
+    <tr><td><b>Driver</b></td><td>Views assigned trips, progresses trip status in order, and can share browser-device location while a rental is active.</td></tr>
+    <tr><td><b>Fleet manager</b></td><td>Monitors vehicles, bookings, service, location, reports, and complaints; schedules maintenance and assigns drivers.</td></tr>
+    <tr><td><b>Administrator</b></td><td>Manages accounts, branches, vehicles, category rates, and the broader fleet/booking operation.</td></tr>
+  </table>
+  <div class="grid">
+    <div class="card"><h3>Why availability matters</h3><p>A car is returned only when it has no overlapping active booking, no blocking scheduled service, and an eligible operating status. Search filters are repeated as server-side checks when a booking is created.</p></div>
+    <div class="card"><h3>Why verification matters</h3><p>Self-drive requires age 21 or above on pickup, a license valid through return, and approved document review. Booking and document status coordinate so staff approval can release a pending booking.</p></div>
+  </div>
+  <div class="note"><b>Prototype boundary:</b> the payment choices are labels for simulated records; no real charge/refund or external identity check takes place.</div>
+  <h3 style="margin-top:12px">Technology at a glance</h3>
+  <p>Java 17, Spring Boot 3.4.3, Spring MVC, Spring Security, Bean Validation, Spring JDBC/JdbcTemplate, H2 by default, PostgreSQL support, and a static responsive UI using vanilla JavaScript and CSS. Maven Wrapper builds/runs the Java app.</p>
+  <div class="footer">DriveEasy CRFMS | Project overview</div>
+</section>
+
+<section class="page">
+  <div class="section-label"><p class="eyebrow">02 / How the rental works</p><h2>From search to a closed invoice</h2></div>
+  <div class="flow">
+    <div class="step"><b>1. Search</b>Customer picks dates and filters. The API returns eligible fleet and estimated category price.</div>
+    <div class="step"><b>2. Validate &amp; reserve</b>Server checks eligibility, active branches, service, conflicts, vehicle branch, drive type, and deposit; writes booking/payment.</div>
+    <div class="step"><b>3. Verify &amp; agree</b>Staff approve documents where needed. Customer signs the agreement after confirmation.</div>
+    <div class="step"><b>4. Pickup &amp; trip</b>Staff save photos, fuel, and odometer. An optional assigned driver updates trip progress/location.</div>
+    <div class="step"><b>5. Return &amp; reconcile</b>Staff record return condition. API calculates invoice, writes payment/refund records, updates the fleet, and notifies customer.</div>
+  </div>
+  <h3>Booking rules that protect the lifecycle</h3>
+  <ul>
+    <li>Pickup must be in the future; return must follow pickup. Conflicts use half-open interval overlap logic, so a car cannot have overlapping active bookings.</li>
+    <li>Pickup branch must be the car's current branch; both selected branches must be active. A different return branch incurs the prototype's Rs. 5,000 fee.</li>
+    <li>Bookings retain a snapshot of base daily rate, category multiplier, and daily add-on; future rate changes do not alter an existing booking's calculation.</li>
+    <li>Pickup requires confirmation and signed agreement. Return requires an active picked-up booking. Required inspection photos and non-decreasing odometer readings preserve condition evidence.</li>
+  </ul>
+  <h3>Invoice components</h3>
+  <table>
+    <tr><th>Charge</th><th>Rule</th><th>Deposit outcome</th></tr>
+    <tr><td>Rent</td><td>At least 1 billed day, rounded up; booking rate snapshot × category multiplier + add-on.</td><td rowspan="2">Invoice total is compared with deposit. The remainder is recorded as a simulated refund or balance due.</td></tr>
+    <tr><td>Driver / late</td><td>Rs. 3,000 per day with driver; Rs. 500 per started late hour.</td></tr>
+    <tr><td>Fuel / mileage</td><td>Rs. 100 per missing fuel percentage point; Rs. 20 per km over 250 km per billed day.</td><td></td></tr>
+    <tr><td>Damage / branch</td><td>Non-negative assessed damage + Rs. 5,000 for a different return branch.</td><td></td></tr>
+  </table>
+  <p class="small">Vehicle status is recalculated from active rentals, due scheduled service, and future pending/confirmed reservations. Returned cars update mileage, fuel level, and branch before that recalculation.</p>
+  <div class="footer">DriveEasy CRFMS | Project overview</div>
+</section>
+
+<section class="page">
+  <div class="section-label"><p class="eyebrow">03 / Architecture &amp; data</p><h2>How the application connects</h2></div>
+  <div class="code">Browser UI (same Spring Boot origin)
+  index.html + app.js + stylesheets
+       | JSON / multipart + Basic Authorization
+       v
+Spring Boot REST API
+  AuthController | CrfmsController | FleetLocationController
+  Security + JDBC | document, notification, backup services
+  VehiclePricing + Charge domain calculations
+       | JdbcTemplate SQL                    | encrypted files
+       v                                     v
+H2 or PostgreSQL                     data/private-documents/*.enc</div>
+  <p>The browser chooses pages by role and renders API results; backend authorization remains the security boundary. Controllers use JdbcTemplate directly, so there is no ORM entity/repository layer. Transactions wrap multi-step booking, inspection, review, and fleet updates. A scheduled service sends in-app reminders; a separate scheduled service archives the schema, records, and encrypted documents.</p>
+  <h3>Relational records link the work</h3>
+  <table>
+    <tr><th>Record group</th><th>Connected data</th></tr>
+    <tr><td>Identity &amp; branches</td><td><code>app_user</code> holds role, account status, eligibility, blacklist and login lockout; <code>branch</code> anchors vehicles and pickup/return locations.</td></tr>
+    <tr><td>Fleet &amp; rates</td><td><code>vehicle</code> references a branch and <code>vehicle_category</code>; category multiplier/add-on and the booking's rate snapshot drive quotes and final rent.</td></tr>
+    <tr><td>Rental lifecycle</td><td><code>booking</code> joins customer, vehicle, branches, optional driver, and dates; <code>inspection</code>, <code>invoice</code>, and <code>payment</code> preserve evidence and settlement.</td></tr>
+    <tr><td>Operations &amp; support</td><td><code>maintenance</code> affects availability; <code>vehicle_location</code> stores last position; <code>notification</code>, <code>feedback</code>, and <code>complaint</code> connect users to follow-up work.</td></tr>
+  </table>
+  <h3>Security and privacy</h3>
+  <ul>
+    <li>BCrypt stores passwords; known accounts lock for 15 minutes after five failed password attempts.</li>
+    <li>CNIC/license files and inspection photos are encrypted at rest using AES-GCM. Database rows retain file references and review state.</li>
+    <li>Driver location requires browser permission and an active trip. The manager view embeds OpenStreetMap; loading it sends coordinates to that map provider.</li>
+    <li>Before any real data: configure a private persistent encryption key, protect backups/data directories, deploy HTTPS, and replace prototype authentication/payment integration.</li>
+  </ul>
+  <div class="footer">DriveEasy CRFMS | Project overview</div>
+</section>
+
+<section class="page">
+  <div class="section-label"><p class="eyebrow">04 / Run &amp; status</p><h2>Start the project locally</h2></div>
+  <h3>Requirements</h3>
+  <p>Java 17 or newer. Maven Wrapper downloads Maven/dependencies as needed. PostgreSQL mode also needs Docker Compose or an accessible PostgreSQL database.</p>
+  <h3>Default local mode (persistent H2)</h3>
+  <div class="code">./mvnw spring-boot:run
+# Open http://localhost:8080</div>
+  <p>The first run creates the database schema and, when there are no users, seeds five role accounts, sample branches and vehicles, category pricing, and sample service/document data. Use the role shortcuts on the sign-in screen for the demo.</p>
+  <h3>PostgreSQL mode</h3>
+  <div class="code">docker compose up -d database
+SPRING_PROFILES_ACTIVE=postgres ./mvnw spring-boot:run</div>
+  <p>Set <code>DATABASE_URL</code>, <code>DATABASE_USERNAME</code>, and <code>DATABASE_PASSWORD</code> to use another PostgreSQL service. Compose stores data in the <code>driveeasy-postgres</code> volume.</p>
+  <h3>Current status</h3>
+  <p>The project implements customer search/booking, verification, staff pickup/return, billing, fleet/driver operations, maintenance, notifications, support, role dashboards, CSV exports, and database backups. Inspection submission can queue in browser IndexedDB while offline and sync after reconnection. Nightly archives default to <code>data/backups/</code>; document files default to <code>data/private-documents/</code>.</p>
+  <p>The QA report records 106 API checks, role-based browser workflows, a PostgreSQL 16 smoke test, static JavaScript checking, and automated regression tests. Stabilization work addressed registration state after async submission, modal dismissal, required inspection photos and odometer ordering, complaint ownership, missing-record responses, vehicle status recalculation, and backup contents/retention.</p>
+  <div class="note"><b>Not included:</b> real payments, external identity verification, SMS/email, or dedicated GPS hardware integration. Browser geolocation and in-app reminders are implemented; they should not be represented as production-grade payment, identity, or tracking services.</div>
+  <p class="small" style="margin-top:10px">For implementation detail, tables, state transitions, and configuration, see <b>PROJECT_OVERVIEW.md</b> and <b>QA_REPORT.md</b>. The separate architecture PDF contains an activity diagram, booking flowchart, and UML-style class/data model.</p>
+  <div class="footer">DriveEasy CRFMS | Project overview</div>
+</section>
+</body>
+</html>

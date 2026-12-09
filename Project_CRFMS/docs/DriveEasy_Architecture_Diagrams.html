@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DriveEasy CRFMS - Architecture Diagrams</title>
+<style>
+@page { size: A3 landscape; margin: 8mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #23332d; font: 10pt/1.35 "Liberation Sans", Arial, sans-serif; }
+.diagram-page { page-break-after: always; width: 100%; }
+.diagram-page:last-child { page-break-after: auto; }
+h1 { margin: 0 0 3mm; color: #143b2d; font-size: 19pt; }
+.sub { margin: 0 0 3mm; color: #586d62; font-size: 9pt; }
+svg { display: block; width: 100%; height: 245mm; }
+</style>
+</head>
+<body>
+
+<section class="diagram-page">
+<h1>1. Activity diagram - customer rental lifecycle</h1>
+<p class="sub">Swimlanes show who performs each action. Dashed connectors are conditional/optional paths; booking, inspection and billing records persist in the database.</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1040" role="img" aria-label="Activity diagram showing DriveEasy roles and rental lifecycle">
+<style>
+.lane{fill:#f5f8f6;stroke:#cbd9ce;stroke-width:2}.lane-title{fill:#1d5038;font:700 22px "Liberation Sans",Arial,sans-serif}
+.box{fill:#fff;stroke:#4a8061;stroke-width:2.5}.box-blue{fill:#edf4f8;stroke:#4f7892;stroke-width:2.5}.box-gold{fill:#fbf5e8;stroke:#bc9344;stroke-width:2.5}.box-red{fill:#fbefed;stroke:#bd7268;stroke-width:2.5}
+.decision{fill:#fff8e9;stroke:#bf9343;stroke-width:2.5}.node-title{fill:#1e3e2e;font:700 18px "Liberation Sans",Arial,sans-serif;text-anchor:middle}
+.node-text{fill:#42584b;font:15px "Liberation Sans",Arial,sans-serif;text-anchor:middle}.small-text{fill:#5d7065;font:13px "Liberation Sans",Arial,sans-serif;text-anchor:middle}
+.arrow{fill:none;stroke:#477958;stroke-width:3;marker-end:url(#arrow)}.arrow-blue{fill:none;stroke:#557d97;stroke-width:3;marker-end:url(#arrowBlue)}
+.arrow-dash{fill:none;stroke:#ad8234;stroke-width:2.5;stroke-dasharray:8 6;marker-end:url(#arrowGold)}
+.link-label{fill:#765d2d;font:13px "Liberation Sans",Arial,sans-serif}.footnote{fill:#5c6e63;font:13px "Liberation Sans",Arial,sans-serif}
+</style>
+<defs>
+  <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L11 6 L1 11 Z" fill="#477958"/></marker>
+  <marker id="arrowBlue" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L11 6 L1 11 Z" fill="#557d97"/></marker>
+  <marker id="arrowGold" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L11 6 L1 11 Z" fill="#ad8234"/></marker>
+</defs>
+<!-- swimlanes -->
+<rect class="lane" x="10" y="15" width="370" height="1005" rx="14"/>
+<rect class="lane" x="390" y="15" width="410" height="1005" rx="14"/>
+<rect class="lane" x="810" y="15" width="370" height="1005" rx="14"/>
+<rect class="lane" x="1190" y="15" width="400" height="1005" rx="14"/>
+<text class="lane-title" x="195" y="52" text-anchor="middle">CUSTOMER</text>
+<text class="lane-title" x="595" y="52" text-anchor="middle">DRIVEEASY APPLICATION</text>
+<text class="lane-title" x="995" y="52" text-anchor="middle">BRANCH STAFF</text>
+<text class="lane-title" x="1390" y="52" text-anchor="middle">DRIVER / FLEET TEAM</text>
+
+<!-- connectors first -->
+<path class="arrow" d="M195 126 L195 153"/>
+<path class="arrow-blue" d="M345 193 L445 193"/>
+<path class="arrow" d="M345 288 L445 288"/>
+<path class="arrow-blue" d="M595 328 L595 355"/>
+<path class="arrow" d="M345 414 L445 414"/>
+<path class="arrow-blue" d="M595 458 L595 485"/>
+<path class="arrow" d="M595 574 L595 593"/>
+<path class="arrow" d="M995 566 L995 593"/>
+<path class="arrow-blue" d="M885 636 L745 636"/>
+<path class="arrow" d="M595 676 L595 703"/>
+<path class="arrow-dash" d="M455 526 L365 526 L365 494 L195 494 L195 454"/>
+<path class="arrow" d="M345 742 L445 742"/>
+<path class="arrow-blue" d="M745 782 L885 782"/>
+<path class="arrow" d="M995 822 L995 849"/>
+<path class="arrow-dash" d="M1105 875 C1150 875 1160 770 1235 770"/>
+<path class="arrow-blue" d="M1365 813 C1365 900 1150 900 1140 960"/>
+<path class="arrow" d="M995 919 L995 946"/>
+<path class="arrow-blue" d="M850 976 L815 976 L815 899 L745 899"/>
+<path class="arrow" d="M595 943 L595 955"/>
+<path class="arrow-blue" d="M445 986 L345 989"/>
+<path class="arrow-dash" d="M1390 945 L1390 972"/>
+<path class="arrow-dash" d="M1260 1000 C1125 1008 1015 1008 745 1000"/>
+
+<!-- customer activities -->
+<circle cx="195" cy="111" r="13" fill="#28563b"/>
+<rect class="box" x="45" y="153" width="300" height="80"/>
+<text class="node-title" x="195" y="182">Register / sign in</text>
+<text class="node-text" x="195" y="205">Customer account; role verified</text>
+<rect class="box" x="45" y="248" width="300" height="80"/>
+<text class="node-title" x="195" y="277">Search available cars</text>
+<text class="node-text" x="195" y="300">Dates, city, branch, class, price</text>
+<rect class="box" x="45" y="374" width="300" height="80"/>
+<text class="node-title" x="195" y="403">Choose rental options</text>
+<text class="node-text" x="195" y="426">Drive type, return branch, deposit</text>
+<rect class="box" x="45" y="702" width="300" height="80"/>
+<text class="node-title" x="195" y="731">Accept agreement</text>
+<text class="node-text" x="195" y="754">Only after booking is confirmed</text>
+<rect class="box" x="45" y="925" width="300" height="90"/>
+<text class="node-title" x="195" y="954">Rental complete</text>
+<text class="node-text" x="195" y="977">Review invoice, refund / balance</text>
+<text class="node-text" x="195" y="999">Optionally rate or report an issue</text>
+
+<!-- application activities -->
+<rect class="box-blue" x="445" y="153" width="300" height="80"/>
+<text class="node-title" x="595" y="182">Authenticate request</text>
+<text class="node-text" x="595" y="205">BCrypt user + role permissions</text>
+<rect class="box-blue" x="445" y="248" width="300" height="80"/>
+<text class="node-title" x="595" y="277">Filter live fleet</text>
+<text class="node-text" x="595" y="300">Booking overlaps + service windows</text>
+<rect class="box-blue" x="445" y="374" width="300" height="84"/>
+<text class="node-title" x="595" y="403">Recheck and validate</text>
+<text class="node-text" x="595" y="426">Age/license/docs; branch; status;</text>
+<text class="node-text" x="595" y="446">dates, deposit, service and conflicts</text>
+<polygon class="decision" points="595,478 735,526 595,574 455,526"/>
+<text class="node-title" x="595" y="521">Eligible and available?</text>
+<text class="small-text" x="595" y="542">No: reject with reason</text>
+<rect class="box-blue" x="445" y="593" width="300" height="83"/>
+<text class="node-title" x="595" y="622">Create booking + deposit</text>
+<text class="node-text" x="595" y="645">Save rate snapshot and payment</text>
+<text class="node-text" x="595" y="665">Pending verification or confirmed</text>
+<rect class="box-blue" x="445" y="703" width="300" height="79"/>
+<text class="node-title" x="595" y="732">Record agreement state</text>
+<text class="node-text" x="595" y="755">Booking can now be picked up</text>
+<rect class="box-blue" x="445" y="855" width="300" height="88"/>
+<text class="node-title" x="595" y="884">Finalize return transaction</text>
+<text class="node-text" x="595" y="907">Charges, invoice, payment/refund</text>
+<text class="node-text" x="595" y="927">Update branch, fuel, mileage, status</text>
+<rect class="box-blue" x="445" y="955" width="300" height="62"/>
+<text class="node-title" x="595" y="982">Notify customer</text>
+<text class="node-text" x="595" y="1003">Persisted in-app message</text>
+
+<!-- staff activities -->
+<rect class="box-gold" x="850" y="593" width="290" height="83"/>
+<text class="node-title" x="995" y="622">Review documents</text>
+<text class="node-text" x="995" y="645">Approve / reject; notify customer</text>
+<text class="node-text" x="995" y="665">Approval confirms pending bookings</text>
+<rect class="box-gold" x="850" y="742" width="290" height="80"/>
+<text class="node-title" x="995" y="771">Record pickup inspection</text>
+<text class="node-text" x="995" y="794">Photos, fuel, odometer, damage</text>
+<rect class="box-gold" x="850" y="842" width="290" height="77"/>
+<text class="node-title" x="995" y="870">Hand over vehicle</text>
+<text class="node-text" x="995" y="893">Booking becomes PICKED_UP</text>
+<rect class="box-gold" x="850" y="936" width="290" height="80"/>
+<text class="node-title" x="995" y="965">Record return inspection</text>
+<text class="node-text" x="995" y="988">Photos, fuel, odometer, damage</text>
+
+<!-- driver / fleet activities -->
+<rect class="box" x="1235" y="733" width="310" height="80"/>
+<text class="node-title" x="1390" y="762">Optional driver trip</text>
+<text class="node-text" x="1390" y="785">Assign available driver</text>
+<text class="node-text" x="1390" y="805">Ordered status + browser location</text>
+<rect class="box-gold" x="1235" y="922" width="310" height="80"/>
+<text class="node-title" x="1390" y="951">Fleet maintenance path</text>
+<text class="node-text" x="1390" y="974">Schedule date/km; alert managers</text>
+<text class="node-text" x="1390" y="994">Due service blocks search availability</text>
+
+<text class="link-label" x="1160" y="744">WITH_DRIVER</text>
+<text class="link-label" x="370" y="490">No: revise</text>
+<text class="link-label" x="600" y="585">booking</text>
+<text class="link-label" x="750" y="626">approved / pending</text>
+<text class="footnote" x="28" y="1037">Green solid: main sequence | Blue: application hand-off | Gold dashed: optional or alternate operational path. Not to scale.</text>
+</svg>
+</section>
+
+<section class="diagram-page">
+<h1>2. Flowchart - booking eligibility and rental completion</h1>
+<p class="sub">Decision gates are enforced by the API even if a browser search result is stale. Failure paths return a clear validation/conflict response; no booking is created.</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1180" role="img" aria-label="Flowchart of booking and rental return">
+<style>
+.box{fill:#fff;stroke:#4a8061;stroke-width:2.5}.box-blue{fill:#edf4f8;stroke:#4f7892;stroke-width:2.5}.box-gold{fill:#fbf5e8;stroke:#bc9344;stroke-width:2.5}.box-red{fill:#fbefed;stroke:#bd7268;stroke-width:2.5}
+.decision{fill:#fff8e9;stroke:#bf9343;stroke-width:2.5}.node-title{fill:#1e3e2e;font:700 18px "Liberation Sans",Arial,sans-serif;text-anchor:middle}
+.node-text{fill:#42584b;font:15px "Liberation Sans",Arial,sans-serif;text-anchor:middle}.small-text{fill:#5d7065;font:13px "Liberation Sans",Arial,sans-serif;text-anchor:middle}
+.arrow{fill:none;stroke:#477958;stroke-width:3;marker-end:url(#arr2)}.arrow-blue{fill:none;stroke:#557d97;stroke-width:3;marker-end:url(#arr2)}
+.arrow-dash{fill:none;stroke:#ad8234;stroke-width:2.5;stroke-dasharray:8 6;marker-end:url(#gold2)}
+.link-label{fill:#765d2d;font:13px "Liberation Sans",Arial,sans-serif}.footnote{fill:#5c6e63;font:13px "Liberation Sans",Arial,sans-serif}
+</style>
+<defs>
+  <marker id="arr2" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L11 6 L1 11 Z" fill="#477958"/></marker>
+  <marker id="gold2" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L11 6 L1 11 Z" fill="#ad8234"/></marker>
+</defs>
+<rect x="15" y="15" width="1570" height="1145" rx="18" fill="#f7f9f7" stroke="#cfdbd2" stroke-width="2"/>
+<!-- routed connectors -->
+<path class="arrow" d="M800 103 L800 130"/>
+<path class="arrow" d="M800 184 L800 212"/>
+<path class="arrow" d="M800 267 L800 294"/>
+<path class="arrow" d="M800 356 L800 387"/>
+<path class="arrow" d="M800 449 L800 480"/>
+<path class="arrow" d="M800 542 L800 778"/>
+<path class="arrow" d="M800 864 L800 893"/>
+<path class="arrow" d="M800 955 L800 984"/>
+<path class="arrow" d="M800 1046 L800 1050"/>
+<path class="arrow" d="M800 1100 L800 1110"/>
+<!-- rejection branches return the user to the search form -->
+<path class="arrow-dash" d="M670 325 L520 325 L520 237 L490 237"/>
+<path class="arrow-dash" d="M670 418 L520 418 L520 328 L490 328"/>
+<path class="arrow-dash" d="M670 821 L490 821"/>
+<path class="arrow-dash" d="M490 239 L650 239"/>
+<path class="arrow-dash" d="M490 328 L540 328 L540 239 L650 239"/>
+<path class="arrow-dash" d="M285 818 L250 818 L250 239 L650 239"/>
+<!-- self-drive policy branch -->
+<path class="arrow" d="M930 511 L1080 511 L1080 674 L1165 674"/>
+<path class="arrow-dash" d="M1435 674 L1510 674 L1510 754"/>
+<path class="arrow" d="M1300 718 L1300 740 L1050 740 L930 821"/>
+<!-- document review, pickup, and return settlement -->
+<path class="arrow" d="M930 1015 L1000 1015 L1000 1050 L950 1050"/>
+<path class="arrow-dash" d="M930 1015 L1000 1015 L1000 825 L1090 825"/>
+<path class="arrow-blue" d="M1240 865 L1015 865 L1015 1050 L950 1050"/>
+<path class="arrow" d="M950 1150 L1560 1150 L1560 930 L1500 930"/>
+<path class="arrow" d="M1310 1000 L1310 1060 L1430 1060 L1430 1090"/>
+
+<!-- main nodes -->
+<ellipse cx="800" cy="76" rx="95" ry="27" fill="#28563b"/>
+<text x="800" y="82" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">START</text>
+<rect class="box" x="650" y="130" width="300" height="54"/>
+<text class="node-title" x="800" y="163">Register or sign in</text>
+<rect class="box" x="650" y="212" width="300" height="55"/>
+<text class="node-title" x="800" y="246">Search fleet and choose car</text>
+<polygon class="decision" points="800,294 930,325 800,356 670,325"/>
+<text class="node-title" x="800" y="330">Dates valid?</text>
+<rect class="box-red" x="285" y="198" width="205" height="78"/>
+<text class="node-title" x="387" y="227">No / invalid</text>
+<text class="node-text" x="387" y="250">Show reason; revise search</text>
+<polygon class="decision" points="800,387 930,418 800,449 670,418"/>
+<text class="node-title" x="800" y="423">Car available?</text>
+<rect class="box-red" x="285" y="289" width="205" height="78"/>
+<text class="node-title" x="387" y="318">No vehicle</text>
+<text class="node-text" x="387" y="341">Try another car / dates</text>
+<polygon class="decision" points="800,480 930,511 800,542 670,511"/>
+<text class="node-title" x="800" y="516">Self-drive selected?</text>
+<text class="link-label" x="954" y="514">YES</text>
+<text class="link-label" x="810" y="563">NO - with driver</text>
+<polygon class="decision" points="1300,630 1435,674 1300,718 1165,674"/>
+<text class="node-title" x="1300" y="670">Age 21+, license</text>
+<text class="node-title" x="1300" y="691">valid, docs approved?</text>
+<text class="link-label" x="1320" y="739">NO</text>
+<rect class="box-red" x="1405" y="754" width="150" height="66"/>
+<text class="node-title" x="1480" y="780">No</text>
+<text class="small-text" x="1480" y="801">Upload / correct</text>
+<polygon class="decision" points="800,778 930,821 800,864 670,821"/>
+<text class="node-title" x="800" y="816">Branch, service,</text>
+<text class="node-title" x="800" y="838">status checks pass?</text>
+<rect class="box-red" x="285" y="779" width="205" height="78"/>
+<text class="node-title" x="387" y="808">No</text>
+<text class="node-text" x="387" y="831">Reject; explain why</text>
+<rect class="box-blue" x="650" y="893" width="300" height="62"/>
+<text class="node-title" x="800" y="921">Create booking + simulated deposit</text>
+<text class="node-text" x="800" y="942">Save rate snapshot and payment record</text>
+<polygon class="decision" points="800,984 930,1015 800,1046 670,1015"/>
+<text class="node-title" x="800" y="1020">Documents approved?</text>
+<text class="link-label" x="953" y="1008">YES</text>
+<text class="link-label" x="1010" y="1004">NO</text>
+<rect class="box-gold" x="1090" y="790" width="300" height="75"/>
+<text class="node-title" x="1240" y="819">Staff review documents</text>
+<text class="node-text" x="1240" y="843">Approval confirms pending booking</text>
+<rect class="box" x="650" y="1050" width="300" height="50"/>
+<text class="node-title" x="800" y="1082">Customer signs agreement</text>
+<rect class="box-gold" x="650" y="1110" width="300" height="40"/>
+<text class="node-title" x="800" y="1135">Pickup -> trip -> return inspection</text>
+<ellipse cx="1430" cy="1120" rx="120" ry="29" fill="#28563b"/>
+<text x="1430" y="1126" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">INVOICE + CLOSE</text>
+<!-- annotation / branch conditions -->
+<rect x="1015" y="172" width="480" height="152" rx="12" fill="#edf4f8" stroke="#8daaba" stroke-width="2"/>
+<text class="node-title" x="1255" y="202">Server checks availability again</text>
+<text class="node-text" x="1255" y="228">No overlapping pending/confirmed/picked-up booking</text>
+<text class="node-text" x="1255" y="252">No blocking service before planned return</text>
+<text class="node-text" x="1255" y="276">Active vehicle + branches; pickup branch matches car</text>
+<text class="node-text" x="1255" y="300">Luxury requires a driver; no blacklisted customer</text>
+<path class="arrow-dash" d="M950 239 L1015 239"/>
+<rect x="1120" y="850" width="380" height="150" rx="12" fill="#f2f6f3" stroke="#8da08f" stroke-width="2"/>
+<text class="node-title" x="1310" y="880">Return billing + fleet refresh</text>
+<text class="node-text" x="1310" y="906">Rent, driver, late, fuel, mileage, damage, branch</text>
+<text class="node-text" x="1310" y="930">Apply deposit; write invoice / balance / refund</text>
+<text class="node-text" x="1310" y="954">Update vehicle branch, odometer, fuel and status</text>
+</svg>
+</section>
+
+<section class="diagram-page">
+<h1>3. UML-style class and data model</h1>
+<p class="sub">Top: implemented Java classes and dependencies. Bottom: relational schema model. Core API code uses JdbcTemplate and row maps; schema boxes are not Java ORM entity classes.</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1045" role="img" aria-label="UML class and relational data model">
+<style>
+.uml{fill:#fff;stroke:#4c8062;stroke-width:2}.uml-head{fill:#e8f1eb;stroke:#4c8062;stroke-width:2}
+.uml-name{fill:#1c4933;font:700 17px "Liberation Sans",Arial,sans-serif;text-anchor:middle}.uml-text{fill:#42584b;font:13px "Liberation Sans",Arial,sans-serif}
+.rel{fill:#f2f6f3;stroke:#7d9986;stroke-width:1.8}.rel-title{fill:#224b35;font:700 16px "Liberation Sans",Arial,sans-serif;text-anchor:middle}
+.rel-text{fill:#465e50;font:12.5px "Liberation Sans",Arial,sans-serif;text-anchor:middle}
+.assoc{fill:none;stroke:#87988d;stroke-width:2;marker-end:url(#arrGray3)}.footnote{fill:#5c6e63;font:13px "Liberation Sans",Arial,sans-serif}
+</style>
+<defs>
+  <marker id="arr3" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L11 6 L1 11 Z" fill="#477958"/></marker>
+  <marker id="arrGray3" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1 L11 6 L1 11 Z" fill="#87988d"/></marker>
+</defs>
+<!-- java classes -->
+<text x="25" y="28" fill="#1d5038" font-size="19" font-weight="700">JAVA APPLICATION CLASSES</text>
+<!-- dependency connectors behind cards -->
+<path class="assoc" d="M975 360 L895 360"/>
+<!-- class cards row 1 -->
+<g transform="translate(30 55)">
+ <rect class="uml" width="220" height="182" rx="8"/><rect class="uml-head" width="220" height="43" rx="8"/>
+ <text class="uml-name" x="110" y="28">CrfmsApplication</text>
+ <text class="uml-text" x="12" y="68">+ main(args)</text><text class="uml-text" x="12" y="91">+ enables scheduling</text>
+ <text class="uml-text" x="12" y="126">Bootstraps Spring</text><text class="uml-text" x="12" y="148">controllers + services</text>
+</g>
+<g transform="translate(335 55)">
+ <rect class="uml" width="235" height="182" rx="8"/><rect class="uml-head" width="235" height="43" rx="8"/>
+ <text class="uml-name" x="117" y="28">AuthController</text>
+ <text class="uml-text" x="12" y="68">+ register()</text><text class="uml-text" x="12" y="91">+ login() / me()</text>
+ <text class="uml-text" x="12" y="126">uses JdbcTemplate</text><text class="uml-text" x="12" y="148">PasswordEncoder</text>
+</g>
+<g transform="translate(650 55)">
+ <rect class="uml" width="245" height="182" rx="8"/><rect class="uml-head" width="245" height="43" rx="8"/>
+ <text class="uml-name" x="122" y="28">CrfmsController</text>
+ <text class="uml-text" x="12" y="68">+ booking / search</text><text class="uml-text" x="12" y="91">+ inspection / return</text>
+ <text class="uml-text" x="12" y="126">+ fleet / support / reports</text><text class="uml-text" x="12" y="148">uses JDBC + domain/services</text>
+</g>
+<g transform="translate(975 55)">
+ <rect class="uml" width="245" height="182" rx="8"/><rect class="uml-head" width="245" height="43" rx="8"/>
+ <text class="uml-name" x="122" y="28">FleetLocationController</text>
+ <text class="uml-text" x="12" y="68">+ updateLocation()</text><text class="uml-text" x="12" y="91">+ locations()</text>
+ <text class="uml-text" x="12" y="126">DRIVER write</text><text class="uml-text" x="12" y="148">FLEET_MANAGER / ADMIN read</text>
+</g>
+<g transform="translate(1270 55)">
+ <rect class="uml" width="290" height="182" rx="8"/><rect class="uml-head" width="290" height="43" rx="8"/>
+ <text class="uml-name" x="145" y="28">SecurityConfig</text>
+ <text class="uml-text" x="12" y="68">Basic auth filter chain</text><text class="uml-text" x="12" y="91">public static/auth routes</text>
+ <text class="uml-text" x="12" y="126">method + role authorization</text><text class="uml-text" x="12" y="148">BCrypt + DB user lookup</text>
+</g>
+<!-- class cards row 2 -->
+<g transform="translate(30 280)">
+ <rect class="uml" width="220" height="165" rx="8"/><rect class="uml-head" width="220" height="43" rx="8"/>
+ <text class="uml-name" x="110" y="28">JdbcTemplate</text>
+ <text class="uml-text" x="12" y="68">SQL persistence gateway</text><text class="uml-text" x="12" y="91">used by controllers + services</text>
+ <text class="uml-text" x="12" y="126">H2 or PostgreSQL</text>
+</g>
+<g transform="translate(335 280)">
+ <rect class="uml" width="235" height="165" rx="8"/><rect class="uml-head" width="235" height="43" rx="8"/>
+ <text class="uml-name" x="117" y="28">DocumentStorageService</text>
+ <text class="uml-text" x="12" y="68">+ store(MultipartFile)</text><text class="uml-text" x="12" y="91">+ read(reference)</text>
+ <text class="uml-text" x="12" y="126">AES-GCM files + UUID refs</text>
+</g>
+<g transform="translate(650 280)">
+ <rect class="uml" width="245" height="165" rx="8"/><rect class="uml-head" width="245" height="43" rx="8"/>
+ <text class="uml-name" x="122" y="28">NotificationService</text>
+ <text class="uml-text" x="12" y="68">&lt;&lt;interface&gt;&gt;</text><text class="uml-text" x="12" y="91">+ send(userId, message)</text>
+ <text class="uml-text" x="12" y="126">implemented by in-app service</text>
+</g>
+<g transform="translate(975 280)">
+ <rect class="uml" width="245" height="165" rx="8"/><rect class="uml-head" width="245" height="43" rx="8"/>
+ <text class="uml-name" x="122" y="28">InAppNotificationService</text>
+ <text class="uml-text" x="12" y="68">implements NotificationService</text><text class="uml-text" x="12" y="91">inserts notification row</text>
+ <text class="uml-text" x="12" y="126">consumed by API + scheduler</text>
+</g>
+<g transform="translate(1270 280)">
+ <rect class="uml" width="290" height="165" rx="8"/><rect class="uml-head" width="290" height="43" rx="8"/>
+ <text class="uml-name" x="145" y="28">RentalReminderScheduler</text>
+ <text class="uml-text" x="12" y="68">@Scheduled every 5 minutes</text><text class="uml-text" x="12" y="91">pickup / return / service alerts</text>
+ <text class="uml-text" x="12" y="126">deduplicates in-app messages</text>
+</g>
+<!-- domain/service row -->
+<g transform="translate(30 480)">
+ <rect class="uml" width="270" height="166" rx="8"/><rect class="uml-head" width="270" height="43" rx="8"/>
+ <text class="uml-name" x="135" y="28">VehiclePricing</text>
+ <text class="uml-text" x="12" y="68">&lt;&lt;abstract&gt;&gt; calculateRent(days)</text>
+ <text class="uml-text" x="12" y="91">Economy / Sedan / SUV / Van</text>
+ <text class="uml-text" x="12" y="114">/ Luxury; configurable rates</text>
+ <text class="uml-text" x="12" y="143">polymorphic category rent</text>
+</g>
+<g transform="translate(335 480)">
+ <rect class="uml" width="235" height="166" rx="8"/><rect class="uml-head" width="235" height="43" rx="8"/>
+ <text class="uml-name" x="117" y="28">Charge</text>
+ <text class="uml-text" x="12" y="68">&lt;&lt;abstract&gt;&gt; calculate()</text>
+ <text class="uml-text" x="12" y="91">Late / Fuel / Mileage / Damage</text>
+ <text class="uml-text" x="12" y="126">non-negative money amounts</text>
+</g>
+<g transform="translate(650 480)">
+ <rect class="uml" width="245" height="166" rx="8"/><rect class="uml-head" width="245" height="43" rx="8"/>
+ <text class="uml-name" x="122" y="28">DatabaseBackupService</text>
+ <text class="uml-text" x="12" y="68">nightly 02:00 archive</text><text class="uml-text" x="12" y="91">schema + SQL + encrypted files</text>
+ <text class="uml-text" x="12" y="126">atomic ZIP + 14-file retention</text>
+</g>
+<g transform="translate(975 480)">
+ <rect class="uml" width="245" height="166" rx="8"/><rect class="uml-head" width="245" height="43" rx="8"/>
+ <text class="uml-name" x="122" y="28">DemoData</text>
+ <text class="uml-text" x="12" y="68">CommandLineRunner</text><text class="uml-text" x="12" y="91">seeds categories; empty DB data</text>
+ <text class="uml-text" x="12" y="126">users, branches, vehicles, service</text>
+</g>
+<g transform="translate(1270 480)">
+ <rect class="uml" width="290" height="166" rx="8"/><rect class="uml-head" width="290" height="43" rx="8"/>
+ <text class="uml-name" x="145" y="28">ApiExceptionHandler</text>
+ <text class="uml-text" x="12" y="68">validation and status errors</text><text class="uml-text" x="12" y="91">mapped to JSON error responses</text>
+ <text class="uml-text" x="12" y="126">RestControllerAdvice</text>
+</g>
+<text class="footnote" x="30" y="675">Dependency note: controllers use JDBC; CrfmsController also delegates documents, notifications, pricing and charges. Reminder uses JDBC + notifications; backup uses DataSource/JDBC.</text>
+<line x1="20" y1="700" x2="1580" y2="700" stroke="#cbd9ce" stroke-width="2"/>
+<text x="25" y="728" fill="#1d5038" font-size="19" font-weight="700">RELATIONAL DATA CLASSES / ASSOCIATIONS</text>
+
+<!-- data entity groups -->
+<g transform="translate(30 752)">
+ <rect class="rel" width="365" height="94"/><text class="rel-title" x="182" y="25">Identity &amp; governance</text>
+ <text class="rel-text" x="182" y="50">AppUser 1 -- 0..1 CustomerDocument</text>
+ <text class="rel-text" x="182" y="71">AppUser 1 -- * Booking / Notification / Complaint</text>
+</g>
+<g transform="translate(415 752)">
+ <rect class="rel" width="365" height="94"/><text class="rel-title" x="182" y="25">Branch &amp; fleet</text>
+ <text class="rel-text" x="182" y="50">Branch 1 -- * Vehicle; Category 1 -- * Vehicle</text>
+ <text class="rel-text" x="182" y="71">Vehicle 1 -- * Maintenance; Vehicle 1 -- 0..1 Location</text>
+</g>
+<g transform="translate(800 752)">
+ <rect class="rel" width="365" height="94"/><text class="rel-title" x="182" y="25">Rental aggregate</text>
+ <text class="rel-text" x="182" y="50">Booking * -- 1 AppUser, Vehicle, pickup Branch</text>
+ <text class="rel-text" x="182" y="71">Booking also references return Branch and optional Driver</text>
+</g>
+<g transform="translate(1185 752)">
+ <rect class="rel" width="375" height="94"/><text class="rel-title" x="187" y="25">Rental evidence &amp; settlement</text>
+ <text class="rel-text" x="187" y="50">Booking 1 -- 0..2 Inspection; 1 -- 0..1 Invoice</text>
+ <text class="rel-text" x="187" y="71">Booking 1 -- * Payment; 1 -- 0..1 Feedback</text>
+</g>
+<g transform="translate(30 862)">
+ <rect class="rel" width="365" height="94"/><text class="rel-title" x="182" y="25">AppUser</text>
+ <text class="rel-text" x="182" y="50">role, status, eligibility, blacklist, lockout</text>
+ <text class="rel-text" x="182" y="71">password_hash (BCrypt); email unique</text>
+</g>
+<g transform="translate(415 862)">
+ <rect class="rel" width="365" height="94"/><text class="rel-title" x="182" y="25">Vehicle + VehicleCategory</text>
+ <text class="rel-text" x="182" y="50">vehicle identity, branch, category, rates, status</text>
+ <text class="rel-text" x="182" y="71">category multiplier/add-on configure estimated price</text>
+</g>
+<g transform="translate(800 862)">
+ <rect class="rel" width="365" height="94"/><text class="rel-title" x="182" y="25">Booking</text>
+ <text class="rel-text" x="182" y="50">dates, drive type, state, deposit, optional driver</text>
+ <text class="rel-text" x="182" y="71">base-rate / multiplier / add-on snapshot</text>
+</g>
+<g transform="translate(1185 862)">
+ <rect class="rel" width="375" height="94"/><text class="rel-title" x="187" y="25">Inspection / Invoice / Payment</text>
+ <text class="rel-text" x="187" y="50">immutable pickup + return evidence</text>
+ <text class="rel-text" x="187" y="71">final line items, deposit balance/refund records</text>
+</g>
+<g transform="translate(30 972)">
+ <rect class="rel" width="365" height="55"/><text class="rel-title" x="182" y="23">Maintenance</text>
+ <text class="rel-text" x="182" y="43">vehicle service date/km, cost, status</text>
+</g>
+<g transform="translate(415 972)">
+ <rect class="rel" width="365" height="55"/><text class="rel-title" x="182" y="23">VehicleLocation</text>
+ <text class="rel-text" x="182" y="43">latest active-trip driver coordinates</text>
+</g>
+<g transform="translate(800 972)">
+ <rect class="rel" width="365" height="55"/><text class="rel-title" x="182" y="23">Feedback / Complaint</text>
+ <text class="rel-text" x="182" y="43">customer-owned booking feedback or support case</text>
+</g>
+<g transform="translate(1185 972)">
+ <rect class="rel" width="375" height="55"/><text class="rel-title" x="187" y="23">Notification</text>
+ <text class="rel-text" x="187" y="43">in-app message tied to recipient user</text>
+</g>
+<text class="footnote" x="30" y="1040">Schema: src/main/resources/schema.sql. Cardinalities summarize foreign keys/unique constraints; operational rules further restrict when rows can be created.</text>
+</svg>
+</section>
+</body>
+</html>
