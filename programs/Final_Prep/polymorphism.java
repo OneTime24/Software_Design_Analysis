@@ -1,7 +1,5 @@
 package Final_Prep;
 
-
-
 class person{
 
     private String name;
@@ -36,24 +34,24 @@ class teacher extends person{
     public void display(){
 
         super.display();
-        System.out.println("Department: "+department);
+        System.out.println("Department : "+department);
     }
 }
 
 class student extends person{
 
-    private String classed;
+    private String grade;
 
-    student(String name, int age, String classed){
+    student(String name, int age, String grade){
         super(name,age);
-        this.classed=classed;
+        this.grade=grade;
     }
 
     @Override
     public void display(){
 
         super.display();
-        System.out.println("Class: "+classed);
+        System.out.println("Class: "+grade);
     }
 
 }
